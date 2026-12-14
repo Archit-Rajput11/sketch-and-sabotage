@@ -1,0 +1,15 @@
+{
+  "name": "sketch-and-sabotage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sketch & Sabotage multiplayer web game monorepo",
+  "scripts": {
+    "dev": "concurrently -n CLIENT,SERVER -c cyan,magenta \"npm --prefix client run dev\" \"npm --prefix server run dev\"",
+    "dev:client": "npm --prefix client run dev",
+    "dev:server": "npm --prefix server run dev",
+    "build": "npm --prefix client run build && npm --prefix server run build"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
