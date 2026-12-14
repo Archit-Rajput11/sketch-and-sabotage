@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Award,
   FlaskConical,
@@ -12,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { getLevelFromXp, getRewardPreview, type EquippedLoadout } from '@/lib/progression';
+import { SOCKET_URL } from '@/lib/socket';
 
 interface LandingOverlayProps {
   initialName: string;
@@ -48,8 +49,42 @@ export default function LandingOverlay({
   const playerLevel = getLevelFromXp(playerXp);
   const avatarEmoji = getRewardPreview(equipped.avatar) ?? '✏️';
 
+  // Non-blocking Render cold-start wake-up ping as soon as landing mounts
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${SOCKET_URL}/health`, {
+      method: 'GET',
+      mode: 'cors',
+      cache: 'no-store',
+      signal: controller.signal,
+    }).catch(() => {
+      // Non-blocking best-effort wake-up ping
+    });
+    return () => controller.abort();
+  }, []);
+
   return (
-    <div className="tabletop-bg flex h-dvh w-screen items-center justify-center overflow-hidden p-3 text-[#18181B]">
+    <div className="tabletop-bg relative flex h-dvh w-screen items-center justify-center overflow-hidden p-3 text-[#18181B]">
+      {/* Top-corner cold-start / connection status pill */}
+      <div className="absolute top-3 right-3 z-20">
+        <span
+          role="status"
+          aria-live="polite"
+          className={`inline-flex items-center gap-1.5 rounded-full border-[2.5px] border-[#18181B] px-3 py-1 font-display text-xs font-bold shadow-[3px_3px_0px_#18181B] transition-colors ${
+            isConnected
+              ? 'bg-[#86EFAC] text-[#18181B]'
+              : 'animate-pulse bg-[#FDE047] text-[#18181B]'
+          }`}
+        >
+          <span
+            className={`h-2.5 w-2.5 rounded-full border border-[#18181B] ${
+              isConnected ? 'bg-[#16A34A]' : 'bg-[#D97706]'
+            }`}
+          />
+          {isConnected ? 'Arena Online' : 'Waking Arena...'}
+        </span>
+      </div>
+
       <div className="relative w-full max-w-md rounded-2xl border-[2.5px] border-[#18181B] bg-[#FFFDF7] p-5 shadow-[6px_6px_0px_#18181B] sm:p-6">
         {/* Decorative top masking tape */}
         <div
@@ -73,33 +108,16 @@ export default function LandingOverlay({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={onOpenLocker}
-              title="Open 50-Level Profile & Rewards Locker"
-              className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#18181B] bg-[#FACC15] px-2.5 py-0.5 font-display text-xs font-bold text-[#18181B] shadow-[2px_2px_0px_#18181B] transition-all hover:bg-[#FEF08A] active:translate-y-0.5"
-            >
-              <span>{avatarEmoji}</span>
-              <span>Lvl {playerLevel}</span>
-              <Award className="h-3.5 w-3.5" />
-            </button>
-
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border-2 border-[#18181B] px-2.5 py-0.5 font-display text-[11px] font-bold uppercase shadow-[2px_2px_0px_#18181B] ${
-                isConnected
-                  ? 'bg-[#86EFAC] text-[#18181B]'
-                  : 'bg-[#FDE68A] text-[#18181B]'
-              }`}
-            >
-              <span
-                className={`h-2 w-2 rounded-full border border-[#18181B] ${
-                  isConnected ? 'bg-[#16A34A]' : 'bg-[#F59E0B] animate-pulse'
-                }`}
-              />
-              {isConnected ? 'Online' : 'Syncing'}
-            </span>
-          </div>
+          <button
+            type="button"
+            onClick={onOpenLocker}
+            title="Open 50-Level Profile & Rewards Locker"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-[#18181B] bg-[#FACC15] px-2.5 py-1 font-display text-xs font-bold text-[#18181B] shadow-[2px_2px_0px_#18181B] transition-all hover:bg-[#FEF08A] active:translate-y-0.5"
+          >
+            <span>{avatarEmoji}</span>
+            <span>Lvl {playerLevel}</span>
+            <Award className="h-3.5 w-3.5" />
+          </button>
         </div>
 
         {/* Error banner */}
@@ -140,7 +158,7 @@ export default function LandingOverlay({
             className="flex items-center justify-center gap-2 rounded-xl border-[2.5px] border-[#18181B] bg-[#FACC15] px-4 py-3 font-display text-sm font-bold tracking-wide text-[#18181B] uppercase shadow-[4px_4px_0px_#18181B] transition-all hover:bg-[#FDE047] active:translate-y-1 active:shadow-[1px_1px_0px_#18181B] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Play className="h-4 w-4 fill-current" />
-            Quick Play
+            {isConnected ? 'Quick Play' : 'Connecting...'}
           </button>
 
           <button
@@ -150,7 +168,7 @@ export default function LandingOverlay({
             className="flex items-center justify-center gap-2 rounded-xl border-[2.5px] border-[#18181B] bg-[#F472B6] px-4 py-3 font-display text-sm font-bold tracking-wide text-[#18181B] uppercase shadow-[4px_4px_0px_#18181B] transition-all hover:bg-[#F9A8D4] active:translate-y-1 active:shadow-[1px_1px_0px_#18181B] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Lock className="h-4 w-4 stroke-[2.5]" />
-            Private Room
+            {isConnected ? 'Private Room' : 'Connecting...'}
           </button>
         </div>
 
