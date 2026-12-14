@@ -1197,9 +1197,11 @@ export class GameManager {
 
     if (Array.isArray(payload.allowedDifficulties)) {
       const requested = new Set(
-        payload.allowedDifficulties.filter((d): d is DifficultyKey =>
-          validDiffs.includes(d as DifficultyKey)
-        )
+        payload.allowedDifficulties
+          .map((d) => String(d).trim().toLowerCase())
+          .filter((d): d is DifficultyKey =>
+            validDiffs.includes(d as DifficultyKey)
+          )
       );
       const cleaned = validDiffs.filter((d) => requested.has(d));
       if (cleaned.length > 0) {

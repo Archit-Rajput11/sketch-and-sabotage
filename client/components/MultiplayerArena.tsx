@@ -306,6 +306,7 @@ export default function MultiplayerArena() {
   const remoteStrokeAccRef = useRef<Record<string, StrokeAction>>({});
   const sabotageTimersRef = useRef<SabotageTimers>(EMPTY_SABOTAGE_TIMERS);
   const clockOffsetRef = useRef<number>(0);
+  const latestRoomSettingsRef = useRef<RoomSettings | null>(null);
 
   const initialName = useMemo(() => {
     if (nameOverride !== null) return nameOverride;
@@ -408,6 +409,7 @@ export default function MultiplayerArena() {
       const offset = state.serverNow - localNow;
       clockOffsetRef.current = offset;
       sabotageTimersRef.current = state.sabotageTimers;
+      latestRoomSettingsRef.current = state.roomSettings;
       setNow(localNow);
       setClockOffset(offset);
       setRoomState(state);
@@ -798,6 +800,40 @@ export default function MultiplayerArena() {
       equipped: stored.equipped,
     });
   }, []);
+
+  const handleUpdateRoomSettings = useCallback(
+    (patch: Partial<RoomSettings>) => {
+      const base = latestRoomSettingsRef.current ?? roomState?.roomSettings;
+      if (!base) return;
+      const merged: RoomSettings = {
+        ...base,
+        ...patch,
+      };
+      latestRoomSettingsRef.current = merged;
+      setRoomState((prev) => (prev ? { ...prev, roomSettings: merged } : prev));
+      getSocket().emit('room:updateSettings', patch);
+    },
+    [roomState?.roomSettings]
+  );
+
+  const handleToggleDifficultyTier = useCallback(
+    (tier: DifficultyKey) => {
+      const base = latestRoomSettingsRef.current ?? roomState?.roomSettings;
+      if (!base) return;
+      const nextSet = new Set<DifficultyKey>(base.allowedDifficulties);
+      if (nextSet.has(tier)) {
+        nextSet.delete(tier);
+      } else {
+        nextSet.add(tier);
+      }
+      const next = DIFFICULTY_OPTIONS.map((d) => d.key).filter((k) =>
+        nextSet.has(k)
+      );
+      if (next.length === 0) return;
+      handleUpdateRoomSettings({ allowedDifficulties: next });
+    },
+    [handleUpdateRoomSettings, roomState?.roomSettings]
+  );
 
   const handleUpdateEquipped = useCallback(
     (next: EquippedLoadout) => {
@@ -1368,9 +1404,7 @@ export default function MultiplayerArena() {
                                 type="button"
                                 disabled={!isHost}
                                 onClick={() =>
-                                  getSocket().emit('room:updateSettings', {
-                                    maxPlayers: cap,
-                                  } satisfies Partial<RoomSettings>)
+                                  handleUpdateRoomSettings({ maxPlayers: cap })
                                 }
                                 className={`min-w-[28px] rounded-lg border-2 border-[#18181B] px-2 py-0.5 font-display text-xs font-bold transition-all ${
                                   selected
@@ -1400,9 +1434,7 @@ export default function MultiplayerArena() {
                                 type="button"
                                 disabled={!isHost}
                                 onClick={() =>
-                                  getSocket().emit('room:updateSettings', {
-                                    totalRounds: rnd,
-                                  } satisfies Partial<RoomSettings>)
+                                  handleUpdateRoomSettings({ totalRounds: rnd })
                                 }
                                 className={`min-w-[28px] rounded-lg border-2 border-[#18181B] px-2 py-0.5 font-display text-xs font-bold transition-all ${
                                   selected
@@ -1438,24 +1470,7 @@ export default function MultiplayerArena() {
                                 type="button"
                                 disabled={!isHost || isLastActive}
                                 aria-pressed={active}
-                                onClick={() => {
-                                  const curr =
-                                    roomState.roomSettings.allowedDifficulties;
-                                  const nextSet = new Set<DifficultyKey>(curr);
-                                  if (active) {
-                                    nextSet.delete(diff.key);
-                                  } else {
-                                    nextSet.add(diff.key);
-                                  }
-                                  const next = DIFFICULTY_OPTIONS.map(
-                                    (d) => d.key
-                                  ).filter((k) => nextSet.has(k));
-                                  if (next.length > 0) {
-                                    getSocket().emit('room:updateSettings', {
-                                      allowedDifficulties: next,
-                                    } satisfies Partial<RoomSettings>);
-                                  }
-                                }}
+                                onClick={() => handleToggleDifficultyTier(diff.key)}
                                 className={`rounded-lg border-2 border-[#18181B] px-2 py-0.5 font-display text-[11px] font-bold transition-all ${
                                   active
                                     ? `${diff.bgClass} text-[#18181B] shadow-[2px_2px_0px_#18181B]`
@@ -1475,13 +1490,13 @@ export default function MultiplayerArena() {
                             <button
                               type="button"
                               onClick={() =>
-                                getSocket().emit('room:updateSettings', {
+                                handleUpdateRoomSettings({
                                   allowedDifficulties: [
                                     'easy',
                                     'medium',
                                     'hard',
                                   ],
-                                } satisfies Partial<RoomSettings>)
+                                })
                               }
                               className={`rounded-lg border-2 border-[#18181B] px-2 py-0.5 font-display text-[11px] font-bold transition-all active:translate-y-0.5 ${
                                 roomState.roomSettings.allowedDifficulties
@@ -1490,7 +1505,7 @@ export default function MultiplayerArena() {
                                   : 'bg-[#FFFDF7] text-[#18181B] hover:bg-[#DDD6FE]'
                               }`}
                             >
-                              All 3
+                              All
                             </button>
                           )}
                         </div>
