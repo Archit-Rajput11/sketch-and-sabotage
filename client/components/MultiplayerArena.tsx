@@ -199,14 +199,14 @@ function CategoryPill({ category }: { category: VoteCategoryChoice }) {
   const Icon = CATEGORY_ICONS[category] ?? Sparkles;
   const accent = CATEGORY_ACCENTS[category] ?? '#C4B5FD';
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#18181B] bg-[#FFFDF7] pr-2.5 pl-1 py-0.5 font-display text-[11px] font-bold text-[#18181B] shadow-[2px_2px_0px_#18181B]">
+    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border-2 border-[#18181B] bg-[#FFFDF7] py-0.5 pr-2.5 pl-1 font-display text-[11px] font-bold text-[#18181B] shadow-[2px_2px_0px_#18181B]">
       <span
         style={{ backgroundColor: accent }}
         className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#18181B] text-white"
       >
         <Icon className="h-3 w-3 stroke-[2.5]" />
       </span>
-      <span className="max-w-[140px] truncate">{category}</span>
+      <span className="max-w-[110px] truncate sm:max-w-[160px]">{category}</span>
     </span>
   );
 }
@@ -1125,7 +1125,7 @@ export default function MultiplayerArena() {
           )}
 
           {roomState.phase === 'WORD_SELECT' && (
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 max-w-full items-center justify-center gap-1.5 sm:gap-2">
               {(roomState.currentCategory || roomState.matchCategory) && (
                 <CategoryPill
                   category={
@@ -1135,7 +1135,7 @@ export default function MultiplayerArena() {
                   }
                 />
               )}
-              <span className="rounded-full border-2 border-[#18181B] bg-[#FEF08A] px-3 py-1 font-display text-xs font-bold text-[#18181B] uppercase shadow-[2px_2px_0px_#18181B]">
+              <span className="hidden shrink-0 rounded-full border-2 border-[#18181B] bg-[#FEF08A] px-3 py-1 font-display text-xs font-bold text-[#18181B] uppercase shadow-[2px_2px_0px_#18181B] sm:inline-flex">
                 {isDrawer
                   ? 'Pick Word!'
                   : `${drawerPlayer?.name ?? 'Drawer'} picking...`}

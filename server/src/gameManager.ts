@@ -724,6 +724,7 @@ export class GameManager {
     if (room.drawerId === player.id) {
       if (room.phase === 'WORD_SELECT' && room.pendingWordOptions.length > 0) {
         socket.emit('drawer:wordOptions', {
+          category: room.matchCategory ?? 'Random Mix',
           options: room.pendingWordOptions,
         });
       } else if (room.phase === 'DRAWING' && room.secretWord) {
@@ -1367,9 +1368,12 @@ export class GameManager {
     room.secretWord = '';
     room.secretWordPoints = 100;
     room.drawerBaseAwarded = false;
+    const enabledDifficulties: DifficultyKey[] = room.isPrivate
+      ? room.roomSettings.allowedDifficulties
+      : ['easy', 'medium', 'hard'];
     room.pendingWordOptions = pickFilteredWordOptions(
       matchCat,
-      room.roomSettings.allowedDifficulties,
+      enabledDifficulties,
       room.usedWords,
       drawer.isBot ? BOT_DRAWABLE_WORDS : undefined
     );
