@@ -242,7 +242,30 @@ function sanitizePlayerName(raw: string): string {
     .slice(0, 18);
   return cleaned.length > 0
     ? cleaned
-    : `Player-${Math.floor(100 + Math.random() * 900)}`;
+    : `Player${Math.floor(10 + Math.random() * 90)}`;
+}
+
+function deduplicatePlayerName(
+  room: Room,
+  baseName: string,
+  excludePlayerId?: string
+): string {
+  const taken = new Set(
+    room.players
+      .filter((p) => p.id !== excludePlayerId)
+      .map((p) => p.name.trim().toLowerCase())
+  );
+  if (!taken.has(baseName.toLowerCase())) {
+    return baseName;
+  }
+  const trimmedBase = baseName.slice(0, 14).trim();
+  for (let n = 2; n <= 99; n++) {
+    const candidate = `${trimmedBase} #${n}`;
+    if (!taken.has(candidate.toLowerCase())) {
+      return candidate;
+    }
+  }
+  return `${trimmedBase}#${Math.floor(100 + Math.random() * 900)}`;
 }
 
 export class GameManager {
@@ -577,6 +600,7 @@ export class GameManager {
     const existing = providedPlayerId
       ? room.players.find((p) => p.id === providedPlayerId)
       : undefined;
+    const uniqueName = deduplicatePlayerName(room, cleanName, existing?.id);
 
     if (existing) {
       this.clearDisconnectTimer(existing.id);
@@ -584,7 +608,7 @@ export class GameManager {
         this.socketToSession.delete(existing.socketId);
       }
       existing.socketId = socket.id;
-      existing.name = cleanName;
+      existing.name = uniqueName;
       existing.connected = true;
       existing.disconnectedAt = null;
 
@@ -636,7 +660,7 @@ export class GameManager {
     const player: Player = {
       id: playerId,
       socketId: socket.id,
-      name: cleanName,
+      name: uniqueName,
       avatar,
       isBot: false,
       score: 0,

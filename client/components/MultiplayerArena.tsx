@@ -1069,9 +1069,9 @@ export default function MultiplayerArena() {
   return (
     <div className="tabletop-bg flex h-dvh w-screen flex-col overflow-hidden p-2 text-[#18181B] select-none lg:p-3">
       {/* Floating Physical Cardstock Top Bar */}
-      <header className="flex min-h-12 shrink-0 items-center justify-between gap-2 rounded-2xl border-[2.5px] border-[#18181B] bg-[#FFFDF7] px-2.5 py-1.5 shadow-[4px_4px_0px_#18181B] lg:min-h-14 lg:px-4">
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-[#18181B] bg-[#FACC15] text-[#18181B] shadow-[2px_2px_0px_#18181B]">
+      <header className="flex min-h-12 shrink-0 items-center justify-between gap-1 sm:gap-2 rounded-2xl border-[2.5px] border-[#18181B] bg-[#FFFDF7] px-2 py-1.5 shadow-[4px_4px_0px_#18181B] lg:min-h-14 lg:px-4">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-[#18181B] bg-[#FACC15] text-[#18181B] shadow-[2px_2px_0px_#18181B] sm:flex">
             <Palette className="h-4 w-4 stroke-[2.5]" />
           </div>
 
@@ -1079,7 +1079,7 @@ export default function MultiplayerArena() {
             type="button"
             onClick={handleCopyInvite}
             title="Copy invite URL"
-            className="flex items-center gap-1.5 rounded-full border-2 border-[#18181B] bg-[#F4EFE6] px-2.5 py-1 text-xs font-bold text-[#18181B] shadow-[2px_2px_0px_#18181B] transition-all hover:bg-[#FEF08A] active:translate-y-0.5"
+            className="flex shrink-0 items-center gap-1 rounded-full border-2 border-[#18181B] bg-[#F4EFE6] px-2 py-1 text-[11px] font-bold text-[#18181B] shadow-[2px_2px_0px_#18181B] transition-all hover:bg-[#FEF08A] active:translate-y-0.5 sm:gap-1.5 sm:px-2.5 sm:text-xs"
           >
             <span className="font-mono tracking-wider">{roomState.roomCode}</span>
             {copiedInvite ? (
@@ -1098,7 +1098,7 @@ export default function MultiplayerArena() {
         </div>
 
         {/* Center Word / Tile Slot Header + Category Pill */}
-        <div className="flex min-w-0 items-center justify-center gap-2 px-1">
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5 px-1 sm:gap-2">
           {roomState.phase === 'DRAWING' && (
             <>
               {roomState.currentCategory && (
@@ -1144,8 +1144,9 @@ export default function MultiplayerArena() {
           )}
 
           {roomState.phase === 'CATEGORY_VOTE' && (
-            <span className="rounded-full border-2 border-[#18181B] bg-[#C4B5FD] px-3 py-1 font-display text-xs font-bold text-[#18181B] uppercase shadow-[2px_2px_0px_#18181B]">
-              Category Vote
+            <span className="max-w-[110px] shrink-0 truncate rounded-full border-2 border-[#18181B] bg-[#C4B5FD] px-2 py-0.5 font-display text-[10px] font-bold text-[#18181B] uppercase shadow-[2px_2px_0px_#18181B] sm:max-w-none sm:px-3 sm:py-1 sm:text-xs">
+              <span className="min-[400px]:hidden">Vote</span>
+              <span className="hidden min-[400px]:inline">Category Vote</span>
             </span>
           )}
 
@@ -1528,10 +1529,10 @@ export default function MultiplayerArena() {
 
             {/* CATEGORY_VOTE Overlay (10s Group Vote) */}
             {roomState.phase === 'CATEGORY_VOTE' && (
-              <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#18181B]/40 p-2 sm:p-3">
-                <div className="flex max-h-full w-full max-w-2xl flex-col rounded-2xl border-[2.5px] border-[#18181B] bg-[#FFFDF7] p-3.5 shadow-[6px_6px_0px_#18181B] sm:p-4">
+              <div className="fixed inset-x-2 top-16 bottom-3 z-40 flex items-center justify-center sm:absolute sm:inset-0 sm:z-30 sm:bg-[#18181B]/40 sm:p-3">
+                <div className="flex max-h-full w-full max-w-2xl flex-col rounded-2xl border-[2.5px] border-[#18181B] bg-[#FFFDF7] p-3 shadow-[6px_6px_0px_#18181B] sm:p-4">
                   {/* Vote Header + 10s Countdown Bar */}
-                  <div className="mb-2.5 flex flex-col gap-1.5">
+                  <div className="mb-2.5 flex shrink-0 flex-col gap-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-display text-sm font-bold text-[#18181B] uppercase sm:text-base">
                         Vote Match Category
@@ -1563,8 +1564,8 @@ export default function MultiplayerArena() {
                     </div>
                   </div>
 
-                  {/* 10 Categories + Random Mix Grid */}
-                  <div className="grid grid-cols-2 gap-1.5 overflow-y-auto pr-0.5 sm:grid-cols-3 md:grid-cols-4 sm:gap-2">
+                  {/* 10 Categories + Random Mix Grid (always displays icon + full readable name on mobile) */}
+                  <div className="grid auto-rows-max grid-cols-2 gap-1.5 overflow-y-auto pr-0.5 sm:grid-cols-3 md:grid-cols-4 sm:gap-2">
                     {VOTE_CATEGORY_CHOICES.map((choice) => {
                       const Icon = CATEGORY_ICONS[choice] ?? Sparkles;
                       const accent = CATEGORY_ACCENTS[choice] ?? '#8B5CF6';
@@ -1584,7 +1585,7 @@ export default function MultiplayerArena() {
                               category: choice,
                             })
                           }
-                          className={`relative flex flex-col items-center justify-between gap-1 overflow-hidden rounded-xl border-2 border-[#18181B] px-2 pt-3 pb-2 text-center transition-all active:translate-y-0.5 ${
+                          className={`relative flex min-h-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border-2 border-[#18181B] px-2 pt-3 pb-2 text-center transition-all active:translate-y-0.5 sm:min-h-[84px] ${
                             isSelected
                               ? 'bg-[#FEF08A] shadow-[3px_3px_0px_#18181B]'
                               : isRandom
@@ -1595,7 +1596,7 @@ export default function MultiplayerArena() {
                           <span
                             aria-hidden="true"
                             style={{ backgroundColor: accent }}
-                            className="absolute inset-x-0 top-0 h-1.5 border-b border-[#18181B]"
+                            className="absolute inset-x-0 top-0 h-1.5 rounded-t-[10px] border-b border-[#18181B]"
                           />
                           <span
                             style={{ backgroundColor: accent }}
@@ -1603,22 +1604,24 @@ export default function MultiplayerArena() {
                           >
                             <Icon className="h-4 w-4 stroke-[2.5]" />
                           </span>
-                          <span className="font-display text-[11px] leading-tight font-bold text-[#18181B]">
+                          <span className="block w-full break-words font-display text-[11px] leading-tight font-bold text-[#18181B] sm:text-xs">
                             {choice}
                           </span>
 
                           {/* Voter avatar dots */}
-                          <div className="flex min-h-[18px] flex-wrap items-center justify-center gap-0.5">
-                            {voters.map((v) => (
-                              <span
-                                key={v.id}
-                                title={v.name}
-                                className="flex h-4.5 w-4.5 items-center justify-center rounded-full border border-[#18181B] bg-[#FFFDF7] text-[10px]"
-                              >
-                                {v.avatar || '🎨'}
-                              </span>
-                            ))}
-                          </div>
+                          {voters.length > 0 && (
+                            <div className="flex flex-wrap items-center justify-center gap-0.5">
+                              {voters.map((v) => (
+                                <span
+                                  key={v.id}
+                                  title={v.name}
+                                  className="flex h-4.5 w-4.5 items-center justify-center rounded-full border border-[#18181B] bg-[#FFFDF7] text-[10px]"
+                                >
+                                  {v.avatar || '🎨'}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </button>
                       );
                     })}

@@ -14,6 +14,46 @@ import {
 import { getLevelFromXp, getRewardPreview, type EquippedLoadout } from '@/lib/progression';
 import { SOCKET_URL } from '@/lib/socket';
 
+const STORAGE_SAVED_NICKNAME = 'ss_saved_nickname_v1';
+
+const NICK_ADJECTIVES = [
+  'Neon',
+  'Pixel',
+  'Ink',
+  'Turbo',
+  'Hyper',
+  'Cosmic',
+  'Frost',
+  'Spicy',
+  'Mighty',
+  'Sneaky',
+  'Chaotic',
+  'Retro',
+];
+
+const NICK_NOUNS = [
+  'Fox',
+  'Ninja',
+  'Viper',
+  'Brush',
+  'Panda',
+  'Spark',
+  'Doodle',
+  'Knight',
+  'Comet',
+  'Wizard',
+  'Ghost',
+  'Otter',
+];
+
+function generateRandomNickname(): string {
+  const adj =
+    NICK_ADJECTIVES[Math.floor(Math.random() * NICK_ADJECTIVES.length)];
+  const noun = NICK_NOUNS[Math.floor(Math.random() * NICK_NOUNS.length)];
+  const num = String(Math.floor(Math.random() * 100)).padStart(2, '0');
+  return `${adj}${noun}${num}`.slice(0, 18);
+}
+
 interface LandingOverlayProps {
   initialName: string;
   initialRoomCode: string;
@@ -41,10 +81,18 @@ export default function LandingOverlay({
   onOpenSandbox,
   onOpenLocker,
 }: LandingOverlayProps) {
-  const [playerName, setPlayerName] = useState(initialName);
+  const [fallbackNick] = useState<string>(() => generateRandomNickname());
+  const [playerName, setPlayerName] = useState<string>(() => {
+    if (initialName.trim()) return initialName;
+    if (typeof window !== 'undefined') {
+      const saved = window.localStorage.getItem(STORAGE_SAVED_NICKNAME);
+      if (saved && saved.trim()) return saved.trim().slice(0, 18);
+    }
+    return fallbackNick;
+  });
   const [roomCode, setRoomCode] = useState(initialRoomCode);
 
-  const safeName = playerName.trim() || 'SketchBuddy';
+  const safeName = playerName.trim() || fallbackNick;
   const cleanCode = roomCode.trim().toUpperCase();
   const playerLevel = getLevelFromXp(playerXp);
   const avatarEmoji = getRewardPreview(equipped.avatar) ?? '✏️';
@@ -143,7 +191,21 @@ export default function LandingOverlay({
             type="text"
             maxLength={18}
             value={playerName}
-            onChange={(e) => setPlayerName(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setPlayerName(val);
+              if (typeof window !== 'undefined') {
+                const cleaned = val.trim();
+                if (cleaned) {
+                  window.localStorage.setItem(
+                    STORAGE_SAVED_NICKNAME,
+                    cleaned.slice(0, 18)
+                  );
+                } else {
+                  window.localStorage.removeItem(STORAGE_SAVED_NICKNAME);
+                }
+              }
+            }}
             placeholder="Enter your nickname..."
             className="w-full rounded-xl border-[2.5px] border-[#18181B] bg-[#F4EFE6] px-3.5 py-2.5 font-sans text-sm font-bold text-[#18181B] placeholder-zinc-500 shadow-[2px_2px_0px_#18181B] outline-none transition-colors focus:bg-white"
           />
