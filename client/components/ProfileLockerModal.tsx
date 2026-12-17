@@ -3,10 +3,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
-  Coins,
   Copy,
   Crown,
-  Flame,
   KeyRound,
   Lock,
   Navigation,
@@ -24,7 +22,6 @@ import {
   RewardCategory,
   RewardItem,
   getLevelFromXp,
-  getStartingInkCoinBonus,
   xpRequiredForLevel,
 } from '@/lib/progression';
 
@@ -65,7 +62,6 @@ const CATEGORY_TO_SLOT: Partial<
   frame: 'frame',
   nameEffect: 'nameEffect',
   guessEffect: 'guessEffect',
-  sabotageEffect: 'sabotageEffect',
   aura: 'aura',
 };
 
@@ -73,12 +69,10 @@ const CATEGORY_LABEL: Record<RewardCategory, string> = {
   avatar: 'Avatar',
   title: 'Title',
   chatColor: 'Chat Ink',
-  coinPerk: 'Coin Perk',
   brush: 'Brush',
   frame: 'Frame',
   nameEffect: 'Nameplate',
   guessEffect: 'Guess FX',
-  sabotageEffect: 'Sabotage FX',
   aura: 'Mythic Aura',
 };
 
@@ -96,9 +90,7 @@ function matchesTab(item: RewardItem, tab: LockerFilterTab): boolean {
         item.category === 'nameEffect' ||
         item.category === 'chatColor' ||
         item.category === 'guessEffect' ||
-        item.category === 'sabotageEffect' ||
-        item.category === 'aura' ||
-        item.category === 'coinPerk'
+        item.category === 'aura'
       );
     case 'avatarsTitles':
       return item.category === 'avatar' || item.category === 'title';
@@ -142,25 +134,10 @@ function RewardPreviewBadge({ item }: { item: RewardItem }) {
       </div>
     );
   }
-  if (item.category === 'coinPerk') {
-    return (
-      <div className="flex h-11 w-11 flex-col items-center justify-center rounded-xl border-2 border-[#18181B] bg-[#FDE047] font-display text-xs font-bold text-[#18181B] shadow-[2px_2px_0px_#18181B]">
-        <Coins className="h-3.5 w-3.5" />
-        <span className="leading-none">{item.previewValue}</span>
-      </div>
-    );
-  }
   if (item.category === 'aura') {
     return (
       <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#18181B] bg-gradient-to-r from-[#FACC15] via-[#F472B6] to-[#38BDF8] font-display text-[10px] font-bold text-[#18181B] shadow-[2px_2px_0px_#18181B]">
         <Trophy className="h-5 w-5" />
-      </div>
-    );
-  }
-  if (item.category === 'sabotageEffect') {
-    return (
-      <div className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[#18181B] bg-gradient-to-r from-[#FCA5A5] to-[#FDBA74] shadow-[2px_2px_0px_#18181B]">
-        <Flame className="h-5 w-5 fill-[#DC2626] text-[#991B1B]" />
       </div>
     );
   }
@@ -224,7 +201,6 @@ export default function ProfileLockerModal({
       ? 100
       : Math.min(100, Math.max(0, ((xp - currentFloorXp) / spanXp) * 100));
 
-  const coinBonus = getStartingInkCoinBonus(currentLevel);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const currentLevelCardRef = useRef<HTMLDivElement | null>(null);
 
@@ -351,11 +327,6 @@ export default function ProfileLockerModal({
                   <h2 className="font-display text-lg font-bold tracking-wide uppercase sm:text-xl">
                     Artist Locker • 50 Levels
                   </h2>
-                  {coinBonus > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#18181B] bg-[#FEF08A] px-2 py-0.5 font-display text-[11px] font-bold">
-                      <Coins className="h-3 w-3" />+{coinBonus} Start Coins
-                    </span>
-                  )}
                 </div>
                 <p className="font-sans text-xs font-semibold text-zinc-700">
                   {currentLevel >= MAX_LEVEL

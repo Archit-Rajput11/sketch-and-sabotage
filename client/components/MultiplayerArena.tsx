@@ -16,7 +16,6 @@ import {
   Copy,
   Cpu,
   Crown,
-  FlaskConical,
   Gamepad2,
   GraduationCap,
   HeartCrack,
@@ -43,7 +42,6 @@ import GameOverXpPanel from '@/components/GameOverXpPanel';
 import LandingOverlay from '@/components/LandingOverlay';
 import LeaderboardPanel from '@/components/LeaderboardPanel';
 import ProfileLockerModal from '@/components/ProfileLockerModal';
-import SabotageBar from '@/components/SabotageBar';
 import SketchWorkspace from '@/components/SketchWorkspace';
 import {
   DEFAULT_EQUIPPED_LOADOUT,
@@ -58,7 +56,6 @@ import {
   playCorrectChime,
   playJoinPop,
   playPodiumFanfare,
-  playSabotageGlitch,
   playUrgentTick,
   setSoundMuted,
   unlockAudio,
@@ -73,14 +70,9 @@ import {
   DIFFICULTY_OPTIONS,
   DifficultyKey,
   FillAction,
-  GHOST_INK_FADE_MS,
   MAX_PLAYERS_OPTIONS,
   PublicRoomState,
   RoomSettings,
-  SABOTAGE_LIST,
-  SabotageHandCard,
-  SabotageId,
-  SabotageTimers,
   StrokeAction,
   StrokeBatchPayload,
   TOTAL_ROUNDS_OPTIONS,
@@ -89,17 +81,6 @@ import {
   VoteCategoryChoice,
   WordOption,
 } from '@/types/drawing';
-
-const EMPTY_SABOTAGE_TIMERS: SabotageTimers = {
-  hijackPen: 0,
-  inkRoomba: 0,
-  slipperyIce: 0,
-  kaleidoscope: 0,
-  flipWorld: 0,
-  double_trouble: 0,
-  freebie: 0,
-  rush_hour: 0,
-};
 
 const STORAGE_PLAYER_ID = 'ss_player_id';
 const STORAGE_PLAYER_NAME = 'ss_player_name';
@@ -112,7 +93,6 @@ interface StoredProfile {
   saveKey?: string;
   wordsGuessed?: number;
   drawingsGuessed?: number;
-  sabotagesUsed?: number;
   matchesPlayed?: number;
 }
 
@@ -132,7 +112,6 @@ function readStoredProfile(): StoredProfile {
       saveKey: typeof parsed.saveKey === 'string' ? parsed.saveKey : undefined,
       wordsGuessed: Number(parsed.wordsGuessed) || 0,
       drawingsGuessed: Number(parsed.drawingsGuessed) || 0,
-      sabotagesUsed: Number(parsed.sabotagesUsed) || 0,
       matchesPlayed: Number(parsed.matchesPlayed) || 0,
     };
   } catch {
@@ -283,12 +262,9 @@ export default function MultiplayerArena() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
   const [actions, setActions] = useState<CanvasAction[]>([]);
-  const [ghostActions, setGhostActions] = useState<CanvasAction[]>([]);
   const [remoteActiveMap, setRemoteActiveMap] = useState<
     Record<string, StrokeAction>
   >({});
-  const [dealtHand, setDealtHand] = useState<SabotageHandCard[]>([]);
-  const [handDealNonce, setHandDealNonce] = useState<number>(0);
 
   const [activeTool, setActiveTool] = useState<ToolType>('brush');
   const [activeColor, setActiveColor] = useState<string>(COLOR_PALETTE[0].hex);
@@ -299,12 +275,10 @@ export default function MultiplayerArena() {
   const [replayStartedAt, setReplayStartedAt] = useState<number>(0);
   const [clockOffset, setClockOffset] = useState<number>(0);
   const [isMuted, setIsMuted] = useState<boolean>(false);
-  const [showSelfTestBar, setShowSelfTestBar] = useState<boolean>(false);
   const lastPhaseRef = useRef<string | null>(null);
   const prevPlayerCountRef = useRef<number>(0);
   const lastTickSecondRef = useRef<number | null>(null);
   const remoteStrokeAccRef = useRef<Record<string, StrokeAction>>({});
-  const sabotageTimersRef = useRef<SabotageTimers>(EMPTY_SABOTAGE_TIMERS);
   const clockOffsetRef = useRef<number>(0);
   const latestRoomSettingsRef = useRef<RoomSettings | null>(null);
 
@@ -390,7 +364,6 @@ export default function MultiplayerArena() {
       const localNow = Date.now();
       const offset = payload.state.serverNow - localNow;
       clockOffsetRef.current = offset;
-      sabotageTimersRef.current = payload.state.sabotageTimers;
       setNow(localNow);
       setClockOffset(offset);
       prevPlayerCountRef.current = payload.state.players.length;
@@ -408,7 +381,6 @@ export default function MultiplayerArena() {
       const localNow = Date.now();
       const offset = state.serverNow - localNow;
       clockOffsetRef.current = offset;
-      sabotageTimersRef.current = state.sabotageTimers;
       latestRoomSettingsRef.current = state.roomSettings;
       setNow(localNow);
       setClockOffset(offset);
@@ -432,8 +404,6 @@ export default function MultiplayerArena() {
         } else if (state.phase === 'WORD_SELECT') {
           setSecretWord('');
           setActions([]);
-          setGhostActions([]);
-          setDealtHand([]);
           remoteStrokeAccRef.current = {};
           setRemoteActiveMap({});
         } else if (state.phase === 'DRAWING') {
@@ -441,11 +411,9 @@ export default function MultiplayerArena() {
         } else if (state.phase === 'LOBBY') {
           setSecretWord('');
           setWordOptions([]);
-          setDealtHand([]);
         } else if (state.phase === 'GAME_OVER') {
           setSecretWord('');
           setWordOptions([]);
-          setDealtHand([]);
           playPodiumFanfare();
           const myPid = window.sessionStorage.getItem(STORAGE_PLAYER_ID);
           const myProg = myPid ? state.gameOverProgression?.[myPid] : undefined;
@@ -491,18 +459,9 @@ export default function MultiplayerArena() {
       setSecretWord(payload.secretWord ?? '');
     };
 
-    const onCanvasSync = (payload: {
-      actions: CanvasAction[];
-      ghostActions: CanvasAction[];
-    }) => {
-      const offset = clockOffsetRef.current;
-      const syncedGhosts = (payload.ghostActions ?? []).map((g) => ({
-        ...g,
-        createdAt: g.createdAt - offset,
-      }));
+    const onCanvasSync = (payload: { actions: CanvasAction[] }) => {
       remoteStrokeAccRef.current = {};
       setActions(payload.actions ?? []);
-      setGhostActions(syncedGhosts);
       setRemoteActiveMap({});
     };
 
@@ -522,7 +481,6 @@ export default function MultiplayerArena() {
         normalizedSize: batch.normalizedSize,
         brushStyle: batch.brushStyle ?? 'solid',
         points: combinedPoints,
-        isGhost: false,
         createdAt: existing ? existing.createdAt : localNow,
       };
 
@@ -537,14 +495,7 @@ export default function MultiplayerArena() {
     };
 
     const onDrawFill = (fill: FillAction) => {
-      const normalizedFill: FillAction = fill.isGhost
-        ? { ...fill, createdAt: Date.now() }
-        : fill;
-      if (normalizedFill.isGhost) {
-        setGhostActions((prev) => [...prev, normalizedFill]);
-      } else {
-        setActions((prev) => [...prev, normalizedFill]);
-      }
+      setActions((prev) => [...prev, fill]);
     };
 
     const onChatHistory = (payload: { messages: ChatMessage[] }) => {
@@ -556,75 +507,6 @@ export default function MultiplayerArena() {
         playCorrectChime();
       }
       setMessages((prev) => [...prev.slice(-99), msg]);
-    };
-
-    const onSabotageTriggered = (payload?: {
-      sabotageId?: SabotageId;
-      triggeredById?: string;
-      triggeredByName?: string;
-      expiresAt?: number;
-      cooldownEndsAt?: number;
-    }) => {
-      playSabotageGlitch();
-      if (payload?.sabotageId && payload.expiresAt) {
-        const sabId = payload.sabotageId;
-        const expiresAt = payload.expiresAt;
-        sabotageTimersRef.current = {
-          ...sabotageTimersRef.current,
-          [sabId]: expiresAt,
-        };
-        setRoomState((prev) =>
-          prev
-            ? {
-                ...prev,
-                sabotageTimers: {
-                  ...prev.sabotageTimers,
-                  [sabId]: expiresAt,
-                },
-                sabotageCooldownEndsAt:
-                  payload.cooldownEndsAt ?? prev.sabotageCooldownEndsAt,
-                ...(sabId === 'hijackPen'
-                  ? {
-                      hijackedById: payload.triggeredById ?? prev.hijackedById,
-                      hijackedByName:
-                        payload.triggeredByName ?? prev.hijackedByName,
-                    }
-                  : {}),
-              }
-            : prev
-        );
-      }
-    };
-
-    const onRoombaEnded = (payload?: {
-      stroke?: StrokeAction;
-      squashed?: boolean;
-    }) => {
-      if (payload?.stroke) {
-        const roombaStroke = payload.stroke;
-        setActions((prev) =>
-          prev.some((a) => a.id === roombaStroke.id)
-            ? prev
-            : [...prev, roombaStroke]
-        );
-      }
-      setRoomState((prev) =>
-        prev
-          ? {
-              ...prev,
-              sabotageTimers: { ...prev.sabotageTimers, inkRoomba: 0 },
-              roombaState: null,
-            }
-          : prev
-      );
-    };
-
-    const onSabotageHandDealt = (payload?: { hand?: SabotageHandCard[] }) => {
-      const nextHand = payload?.hand ?? [];
-      setDealtHand(nextHand);
-      if (nextHand.length > 0 && nextHand.every((c) => !c.used)) {
-        setHandDealNonce((n) => n + 1);
-      }
     };
 
     const onProfileSaveKey = (payload?: {
@@ -643,7 +525,6 @@ export default function MultiplayerArena() {
         saveKey: payload.saveKey,
         wordsGuessed: p.wordsGuessed,
         drawingsGuessed: p.drawingsGuessed,
-        sabotagesUsed: p.sabotagesUsed,
         matchesPlayed: p.matchesPlayed,
       });
       setXpOverride(p.xp);
@@ -663,9 +544,6 @@ export default function MultiplayerArena() {
     socket.on('draw:fill', onDrawFill);
     socket.on('chat:history', onChatHistory);
     socket.on('chat:message', onChatMessage);
-    socket.on('sabotage:triggered', onSabotageTriggered);
-    socket.on('sabotage:roombaEnded', onRoombaEnded);
-    socket.on('sabotage:handDealt', onSabotageHandDealt);
     socket.on('profile:saveKey', onProfileSaveKey);
 
     if (socket.connected) {
@@ -685,9 +563,6 @@ export default function MultiplayerArena() {
       socket.off('draw:fill', onDrawFill);
       socket.off('chat:history', onChatHistory);
       socket.off('chat:message', onChatMessage);
-      socket.off('sabotage:triggered', onSabotageTriggered);
-      socket.off('sabotage:roombaEnded', onRoombaEnded);
-      socket.off('sabotage:handDealt', onSabotageHandDealt);
       socket.off('profile:saveKey', onProfileSaveKey);
     };
   }, []);
@@ -720,19 +595,6 @@ export default function MultiplayerArena() {
   );
 
   const isHost = Boolean(currentPlayer?.isHost);
-
-  const sabotageTimers = roomState?.sabotageTimers ?? EMPTY_SABOTAGE_TIMERS;
-  const isChonkyBrush = false;
-  const isHijacker = Boolean(
-    roomState &&
-      sabotageTimers.hijackPen > estimatedServerNow &&
-      roomState.hijackedById &&
-      roomState.hijackedById === playerId
-  );
-
-  const handleSquashRoomba = useCallback(() => {
-    getSocket().emit('sabotage:squashRoomba');
-  }, []);
 
   const remoteActiveStrokes = useMemo(
     () => Object.values(remoteActiveMap),
@@ -936,7 +798,6 @@ export default function MultiplayerArena() {
     setRoomState(null);
     setMessages([]);
     setActions([]);
-    setGhostActions([]);
     setSecretWord('');
     setWordOptions([]);
     setMode('landing');
@@ -956,11 +817,7 @@ export default function MultiplayerArena() {
 
   const handleCommitAction = useCallback(
     (action: CanvasAction) => {
-      if (action.isGhost) {
-        setGhostActions((prev) => [...prev, action]);
-      } else {
-        setActions((prev) => [...prev, action]);
-      }
+      setActions((prev) => [...prev, action]);
 
       if (action.type === 'fill' && roomState) {
         getSocket().emit('draw:fill', {
@@ -968,7 +825,6 @@ export default function MultiplayerArena() {
           actionId: action.id,
           point: action.point,
           color: action.color,
-          isGhost: action.isGhost,
           createdAt: action.createdAt,
         });
       }
@@ -980,44 +836,17 @@ export default function MultiplayerArena() {
     getSocket().emit('draw:stroke', batch);
   }, []);
 
-  const handlePruneExpiredGhosts = useCallback((cutoffMs: number) => {
-    setGhostActions((prev) => {
-      const filtered = prev.filter((g) => g.createdAt > cutoffMs);
-      return filtered.length === prev.length ? prev : filtered;
-    });
-  }, []);
-
   const handleUndo = useCallback(() => {
     if (!isDrawer || roomState?.phase !== 'DRAWING') return;
-    const current = Date.now();
-    const visibleGhosts = ghostActions.filter(
-      (g) => current - g.createdAt < GHOST_INK_FADE_MS
-    );
-    const lastGhost = visibleGhosts[visibleGhosts.length - 1];
-    const lastPerm = actions[actions.length - 1];
-
-    if (lastGhost && (!lastPerm || lastGhost.createdAt > lastPerm.createdAt)) {
-      setGhostActions((prev) => prev.filter((g) => g.id !== lastGhost.id));
-    } else if (lastPerm) {
-      setActions((prev) => prev.slice(0, -1));
-    }
-
+    setActions((prev) => prev.slice(0, -1));
     getSocket().emit('draw:undo');
-  }, [actions, ghostActions, isDrawer, roomState?.phase]);
+  }, [isDrawer, roomState?.phase]);
 
   const handleClear = useCallback(() => {
     if (!isDrawer || roomState?.phase !== 'DRAWING') return;
     setActions([]);
-    setGhostActions([]);
     getSocket().emit('draw:clear');
   }, [isDrawer, roomState?.phase]);
-
-  const handleTriggerCard = useCallback(
-    (slotIndex: number, powerId: SabotageId) => {
-      getSocket().emit('sabotage:trigger', { slotIndex, sabotageId: powerId });
-    },
-    []
-  );
 
   const handleSendGuess = useCallback((text: string) => {
     getSocket().emit('chat:guess', { text });
@@ -1091,14 +920,9 @@ export default function MultiplayerArena() {
 
   const drawerPlayer = roomState.players.find((p) => p.id === roomState.drawerId);
   const canUndo =
-    isDrawer &&
-    roomState.phase === 'DRAWING' &&
-    (actions.length > 0 ||
-      ghostActions.some((g) => now - g.createdAt < GHOST_INK_FADE_MS));
+    isDrawer && roomState.phase === 'DRAWING' && actions.length > 0;
   const canClear =
-    isDrawer &&
-    roomState.phase === 'DRAWING' &&
-    (actions.length > 0 || ghostActions.length > 0);
+    isDrawer && roomState.phase === 'DRAWING' && actions.length > 0;
 
   const sortedPodium = [...roomState.players].sort((a, b) => b.score - a.score);
 
@@ -1220,30 +1044,16 @@ export default function MultiplayerArena() {
             <Award className="h-3.5 w-3.5" />
           </button>
 
-          {phaseSecondsLeft !== null && (() => {
-            const rushActive =
-              roomState.phase === 'DRAWING' &&
-              sabotageTimers.rush_hour > estimatedServerNow;
-            return (
-              <div
-                className={`flex items-center gap-1 rounded-full border-2 px-3 py-1 font-display text-xs font-bold tabular-nums shadow-[2px_2px_0px_#18181B] sm:text-sm ${
-                  rushActive
-                    ? 'animate-rush-heartbeat border-[#991B1B] bg-[#FCA5A5] text-[#7F1D1D]'
-                    : phaseSecondsLeft <= 10
-                      ? 'border-[#18181B] bg-[#FCA5A5] text-[#18181B]'
-                      : 'border-[#18181B] bg-[#FACC15] text-[#18181B]'
-                }`}
-              >
-                <Clock className="h-3.5 w-3.5 stroke-[2.5]" />
-                <span>{phaseSecondsLeft}s</span>
-                {rushActive && (
-                  <span className="rounded bg-[#991B1B] px-1 py-px text-[9px] leading-none text-white uppercase">
-                    RUSH
-                  </span>
-                )}
-              </div>
-            );
-          })()}
+          {phaseSecondsLeft !== null && (
+            <div
+              className={`flex items-center gap-1 rounded-full border-2 border-[#18181B] px-3 py-1 font-display text-xs font-bold text-[#18181B] tabular-nums shadow-[2px_2px_0px_#18181B] sm:text-sm ${
+                phaseSecondsLeft <= 10 ? 'bg-[#FCA5A5]' : 'bg-[#FACC15]'
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5 stroke-[2.5]" />
+              <span>{phaseSecondsLeft}s</span>
+            </div>
+          )}
 
           <button
             type="button"
@@ -1293,7 +1103,7 @@ export default function MultiplayerArena() {
           />
         </div>
 
-        {/* Center: Sketchbook Canvas + Modals + Drawer Tools OR Sabotage Deck */}
+        {/* Center: Sketchbook Canvas + Overlays + Drawer Toolbar */}
         <section
           aria-label="Game Stage"
           className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5"
@@ -1306,31 +1116,20 @@ export default function MultiplayerArena() {
           <div className="relative flex min-h-0 flex-1 items-center justify-center">
             <DrawingCanvas
               actions={actions}
-              ghostActions={ghostActions}
               remoteActiveStrokes={remoteActiveStrokes}
               activeTool={activeTool}
               activeColor={activeColor}
               brushSize={brushSize}
               brushStyle={brushStyle}
-              sabotageTimers={sabotageTimers}
-              now={estimatedServerNow}
               readOnly={!isDrawer || roomState.phase !== 'DRAWING'}
-              isDrawer={isDrawer}
-              isBotDrawer={Boolean(drawerPlayer?.isBot)}
-              currentPlayerId={playerId}
-              hijackedById={roomState.hijackedById}
-              hijackedByName={roomState.hijackedByName}
-              roombaState={roomState.roombaState}
               roomCode={roomState.roomCode}
               replayConfig={replayConfig}
               onCommitAction={handleCommitAction}
               onStrokeBatch={
-                roomState.phase === 'DRAWING' && (isDrawer || isHijacker)
+                roomState.phase === 'DRAWING' && isDrawer
                   ? handleStrokeBatch
                   : undefined
               }
-              onPruneExpiredGhosts={handlePruneExpiredGhosts}
-              onSquashRoomba={handleSquashRoomba}
             />
 
             {/* LOBBY Overlay (Invite + Host Settings + Start) */}
@@ -1730,16 +1529,6 @@ export default function MultiplayerArena() {
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {roomState.roundEndSummary.underFireBonus && (
-                    <span className="rounded-lg border-[1.5px] border-[#18181B] bg-[#FDBA74] px-2 py-0.5 font-display text-[11px] font-bold text-[#18181B]">
-                      🔥 Under Fire +50
-                    </span>
-                  )}
-                  {roomState.roundEndSummary.rushHourBonus && (
-                    <span className="rounded-lg border-[1.5px] border-[#18181B] bg-[#FCA5A5] px-2 py-0.5 font-display text-[11px] font-bold text-[#18181B]">
-                      ⏱️ Rush Clutch +50
-                    </span>
-                  )}
                   {roomState.roundEndSummary.roundScores
                     .filter((s) => s.roundPoints > 0)
                     .map((s) => (
@@ -1860,88 +1649,30 @@ export default function MultiplayerArena() {
             })()}
           </div>
 
-          {/* Bottom of Center Column: Drawer Tools (+ Quick Test Sabotage in bot rooms) OR Sabotage Deck during DRAWING */}
-          {roomState.phase === 'DRAWING' && (
+          {/* Bottom of Center Column: Drawer Tools during DRAWING */}
+          {roomState.phase === 'DRAWING' && isDrawer && (
             <div className="flex shrink-0 flex-col gap-1.5">
-              {isDrawer &&
-                (roomState.players.some((p) => p.isBot) ||
-                  roomState.players.filter((p) => !p.isBot).length <= 1) && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setShowSelfTestBar((v) => !v)}
-                      className={`inline-flex items-center gap-1 rounded-lg border-2 border-[#18181B] px-2.5 py-0.5 font-display text-[11px] font-bold shadow-[2px_2px_0px_#18181B] transition-all active:translate-y-0.5 ${
-                        showSelfTestBar
-                          ? 'bg-[#F472B6] text-[#18181B]'
-                          : 'bg-[#FFFDF7] text-[#18181B] hover:bg-[#FEF08A]'
-                      }`}
-                    >
-                      <FlaskConical className="h-3 w-3 stroke-[2.5]" />
-                      Test Sabotage
-                    </button>
-
-                    {showSelfTestBar &&
-                      SABOTAGE_LIST.map((sab) => {
-                        const active =
-                          sabotageTimers[sab.id] > estimatedServerNow;
-                        return (
-                          <button
-                            key={sab.id}
-                            type="button"
-                            onClick={() =>
-                              getSocket().emit('sabotage:testSelf', {
-                                sabotageId: sab.id,
-                              })
-                            }
-                            style={{
-                              backgroundColor: active
-                                ? sab.accentColor
-                                : '#FFFDF7',
-                              color: active ? '#FFFFFF' : '#18181B',
-                            }}
-                            className="rounded-lg border-2 border-[#18181B] px-2 py-0.5 font-display text-[11px] font-bold shadow-[2px_2px_0px_#18181B] transition-all active:translate-y-0.5"
-                          >
-                            {sab.shortLabel}
-                          </button>
-                        );
-                      })}
-                  </div>
-                )}
-
-              {isDrawer ? (
-                <DrawingToolbar
-                  variant="dock"
-                  activeTool={activeTool}
-                  activeColor={activeColor}
-                  brushSize={brushSize}
-                  brushStyle={brushStyle}
-                  playerLevel={playerLevel}
-                  isChonkyBrush={isChonkyBrush}
-                  canUndo={canUndo}
-                  canClear={canClear}
-                  onSelectTool={setActiveTool}
-                  onSelectColor={setActiveColor}
-                  onSelectSize={setBrushSize}
-                  onSelectBrushStyle={setBrushStyle}
-                  onUndo={handleUndo}
-                  onClear={handleClear}
-                />
-              ) : (
-                <SabotageBar
-                  hand={dealtHand}
-                  dealNonce={handDealNonce}
-                  inkCoins={currentPlayer?.inkCoins ?? 0}
-                  sabotageTimers={sabotageTimers}
-                  cooldownEndsAt={roomState.sabotageCooldownEndsAt}
-                  now={estimatedServerNow}
-                  onTriggerCard={handleTriggerCard}
-                />
-              )}
+              <DrawingToolbar
+                variant="dock"
+                activeTool={activeTool}
+                activeColor={activeColor}
+                brushSize={brushSize}
+                brushStyle={brushStyle}
+                playerLevel={playerLevel}
+                canUndo={canUndo}
+                canClear={canClear}
+                onSelectTool={setActiveTool}
+                onSelectColor={setActiveColor}
+                onSelectSize={setBrushSize}
+                onSelectBrushStyle={setBrushStyle}
+                onUndo={handleUndo}
+                onClear={handleClear}
+              />
             </div>
           )}
         </section>
 
-        {/* Right/Bottom: Live Guess & Chaos Feed */}
+        {/* Right/Bottom: Live Guess Chat */}
         <div className="shrink-0 lg:flex">
           <ChatPanel
             messages={messages}

@@ -4,12 +4,10 @@ export type RewardCategory =
   | 'avatar'
   | 'title'
   | 'chatColor'
-  | 'coinPerk'
   | 'brush'
   | 'frame'
   | 'nameEffect'
   | 'guessEffect'
-  | 'sabotageEffect'
   | 'aura';
 
 export interface RewardItem {
@@ -20,7 +18,6 @@ export interface RewardItem {
   category: RewardCategory;
   isMilestone: boolean;
   previewValue: string;
-  coinBonus?: number;
 }
 
 export interface EquippedLoadout {
@@ -30,7 +27,6 @@ export interface EquippedLoadout {
   frame: string | null;
   nameEffect: string | null;
   guessEffect: string | null;
-  sabotageEffect: string | null;
   aura: string | null;
 }
 
@@ -43,10 +39,9 @@ export interface PlayerMatchProgression {
   newLevel: number;
   wordsGuessedCount: number;
   drawingsGuessedCount: number;
-  sabotagesUsedCount: number;
   roundsPlayed: number;
   guessXp: number;
-  drawAndSabotageXp: number;
+  drawXp: number;
   completionXp: number;
   unlockedRewards: RewardItem[];
   saveKey?: string;
@@ -57,7 +52,6 @@ export interface SaveKeyPayload {
   level: number;
   wordsGuessed: number;
   drawingsGuessed: number;
-  sabotagesUsed: number;
   matchesPlayed: number;
   equipped: EquippedLoadout;
 }
@@ -74,7 +68,6 @@ export const DEFAULT_EQUIPPED_LOADOUT: EquippedLoadout = {
   frame: null,
   nameEffect: null,
   guessEffect: null,
-  sabotageEffect: null,
   aura: null,
 };
 
@@ -106,13 +99,13 @@ export const REWARD_CATALOG: RewardItem[] = [
 
   { level: 6, id: 'title-mind-reader', name: 'Mind Reader', description: 'Equipped profile title', category: 'title', isMilestone: false, previewValue: 'Mind Reader' },
   { level: 7, id: 'avatar-lightning', name: 'Lightning', description: 'High-voltage avatar', category: 'avatar', isMilestone: false, previewValue: '⚡' },
-  { level: 8, id: 'title-saboteur', name: 'Saboteur', description: 'Equipped profile title', category: 'title', isMilestone: false, previewValue: 'Saboteur' },
+  { level: 8, id: 'title-fast-sketch', name: 'Fast Sketch', description: 'Equipped profile title', category: 'title', isMilestone: false, previewValue: 'Fast Sketch' },
   { level: 9, id: 'avatar-alien', name: 'Alien', description: 'Out-of-this-world avatar', category: 'avatar', isMilestone: false, previewValue: '👽' },
   { level: 10, id: 'name-neon', name: 'Neon Nameplate', description: 'Glowing electric-cyan & amber aura on your username', category: 'nameEffect', isMilestone: true, previewValue: 'Neon' },
 
   { level: 11, id: 'title-speedster', name: 'Speedster', description: 'Equipped profile title', category: 'title', isMilestone: false, previewValue: 'Speedster' },
   { level: 12, id: 'avatar-fox', name: 'Fox', description: 'Clever fox avatar', category: 'avatar', isMilestone: false, previewValue: '🦊' },
-  { level: 13, id: 'title-chaos-agent', name: 'Chaos Agent', description: 'Equipped profile title', category: 'title', isMilestone: false, previewValue: 'Chaos Agent' },
+  { level: 13, id: 'title-speed-drawer', name: 'Speed Drawer', description: 'Equipped profile title', category: 'title', isMilestone: false, previewValue: 'Speed Drawer' },
   { level: 14, id: 'avatar-robot', name: 'Robot', description: 'Mecha artist avatar', category: 'avatar', isMilestone: false, previewValue: '🤖' },
   { level: 15, id: 'brush-rainbow', name: 'Rainbow Marker Brush', description: 'Animated multi-color cycling marker synced live to all players', category: 'brush', isMilestone: true, previewValue: 'rainbow' },
 
@@ -123,20 +116,20 @@ export const REWARD_CATALOG: RewardItem[] = [
   { level: 20, id: 'frame-emerald', name: 'Emerald Tactile Frame', description: 'Thick emerald & ink-bordered frame around your avatar', category: 'frame', isMilestone: true, previewValue: '#10B981' },
 
   { level: 21, id: 'color-cobalt', name: 'Cobalt Chat Ink', description: 'Bold cobalt blue text on your chat guesses', category: 'chatColor', isMilestone: false, previewValue: '#2563EB' },
-  { level: 22, id: 'coin-perk-5', name: '+5 Starting Coins', description: 'Permanent +5 Ink Coins at the start of every match', category: 'coinPerk', isMilestone: false, previewValue: '+5', coinBonus: 5 },
+  { level: 22, id: 'avatar-frog', name: 'Frog', description: 'Clever frog avatar', category: 'avatar', isMilestone: false, previewValue: '🐸' },
   { level: 23, id: 'avatar-ninja', name: 'Ninja', description: 'Stealth artist avatar', category: 'avatar', isMilestone: false, previewValue: '🥷' },
   { level: 24, id: 'color-emerald', name: 'Emerald Chat Ink', description: 'Crisp emerald green text on your chat guesses', category: 'chatColor', isMilestone: false, previewValue: '#059669' },
-  { level: 25, id: 'sabotage-chaos', name: 'Chaos Sabotage Banner', description: 'Your sabotage alerts shake with fiery visual accents', category: 'sabotageEffect', isMilestone: true, previewValue: '🔥' },
+  { level: 25, id: 'frame-neon-pink', name: 'Neon Pink Frame', description: 'Vibrant hot-pink & ink frame around your avatar', category: 'frame', isMilestone: true, previewValue: '#EC4899' },
 
   { level: 26, id: 'title-doodle-wizard', name: 'Doodle Wizard', description: 'Equipped profile title', category: 'title', isMilestone: false, previewValue: 'Doodle Wizard' },
   { level: 27, id: 'color-tangerine', name: 'Tangerine Chat Ink', description: 'Vibrant tangerine text on your chat guesses', category: 'chatColor', isMilestone: false, previewValue: '#EA580C' },
   { level: 28, id: 'avatar-unicorn', name: 'Unicorn', description: 'Magical unicorn avatar', category: 'avatar', isMilestone: false, previewValue: '🦄' },
-  { level: 29, id: 'title-trickster', name: 'Trickster', description: 'Equipped profile title', category: 'title', isMilestone: false, previewValue: 'Trickster' },
+  { level: 29, id: 'title-mastermind', name: 'Mastermind', description: 'Equipped profile title', category: 'title', isMilestone: false, previewValue: 'Mastermind' },
   { level: 30, id: 'brush-neon-glow', name: 'Neon Glow Brush', description: 'Glowing neon highlighter brush synced live to all players', category: 'brush', isMilestone: true, previewValue: 'neon' },
 
   { level: 31, id: 'avatar-astronaut', name: 'Astronaut', description: 'Zero-G artist avatar', category: 'avatar', isMilestone: false, previewValue: '👨‍🚀' },
   { level: 32, id: 'color-violet', name: 'Violet Chat Ink', description: 'Electric violet text on your chat guesses', category: 'chatColor', isMilestone: false, previewValue: '#7C3AED' },
-  { level: 33, id: 'coin-perk-10', name: '+10 Starting Coins', description: 'Permanent +10 Ink Coins at the start of every match', category: 'coinPerk', isMilestone: false, previewValue: '+10', coinBonus: 10 },
+  { level: 33, id: 'avatar-tiger', name: 'Tiger', description: 'Fierce tiger avatar', category: 'avatar', isMilestone: false, previewValue: '🐯' },
   { level: 34, id: 'title-meme-lord', name: 'Meme Lord', description: 'Equipped profile title', category: 'title', isMilestone: false, previewValue: 'Meme Lord' },
   { level: 35, id: 'frame-royal-gold', name: 'Royal Gold Crown Frame', description: 'Gold crown emblem + thick gold frame around your avatar', category: 'frame', isMilestone: true, previewValue: '#FACC15' },
 
@@ -149,12 +142,12 @@ export const REWARD_CATALOG: RewardItem[] = [
   { level: 41, id: 'title-ink-baron', name: 'Ink Baron', description: 'Equipped profile title', category: 'title', isMilestone: false, previewValue: 'Ink Baron' },
   { level: 42, id: 'color-gold', name: 'Gold Chat Ink', description: 'Radiant gold text on your chat guesses', category: 'chatColor', isMilestone: false, previewValue: '#CA8A04' },
   { level: 43, id: 'avatar-phoenix', name: 'Phoenix', description: 'Mythic bird avatar', category: 'avatar', isMilestone: false, previewValue: '🦅' },
-  { level: 44, id: 'coin-perk-15', name: '+15 Starting Coins', description: 'Permanent +15 Ink Coins at the start of every match', category: 'coinPerk', isMilestone: false, previewValue: '+15', coinBonus: 15 },
+  { level: 44, id: 'color-cyan', name: 'Cyan Chat Ink', description: 'Crisp cyan text on your chat guesses', category: 'chatColor', isMilestone: false, previewValue: '#0891B2' },
   { level: 45, id: 'brush-galaxy', name: 'Galaxy Cosmic Brush', description: 'Animated cosmic purple & magenta shifting brush synced live', category: 'brush', isMilestone: true, previewValue: 'galaxy' },
 
   { level: 46, id: 'title-brush-legend', name: 'Brush Legend', description: 'Equipped profile title', category: 'title', isMilestone: false, previewValue: 'Brush Legend' },
   { level: 47, id: 'avatar-crown', name: 'Royal Crown', description: 'Golden crown avatar', category: 'avatar', isMilestone: false, previewValue: '👑' },
-  { level: 48, id: 'coin-perk-25', name: '+25 Starting Coins', description: 'Permanent +25 Ink Coins at the start of every match', category: 'coinPerk', isMilestone: false, previewValue: '+25', coinBonus: 25 },
+  { level: 48, id: 'avatar-wizard', name: 'Wizard', description: 'Mystic artist avatar', category: 'avatar', isMilestone: false, previewValue: '🧙' },
   { level: 49, id: 'title-mythic-contender', name: 'Mythic Contender', description: 'Equipped profile title', category: 'title', isMilestone: false, previewValue: 'Mythic Contender' },
   { level: 50, id: 'aura-mythic', name: 'Grandmaster Mythic Aura', description: 'Animated rainbow-gold aura + [LVL 50 MYTHIC] badge + podium confetti', category: 'aura', isMilestone: true, previewValue: 'MYTHIC' },
 ];
@@ -162,16 +155,6 @@ export const REWARD_CATALOG: RewardItem[] = [
 export const REWARD_BY_ID = new Map<string, RewardItem>(
   REWARD_CATALOG.map((item) => [item.id, item])
 );
-
-export function getStartingInkCoinBonus(level: number): number {
-  let bonus = 0;
-  for (const r of REWARD_CATALOG) {
-    if (r.category === 'coinPerk' && r.coinBonus && level >= r.level) {
-      bonus += r.coinBonus;
-    }
-  }
-  return bonus;
-}
 
 export function sanitizeEquippedLoadout(
   level: number,
@@ -196,7 +179,6 @@ export function sanitizeEquippedLoadout(
     frame: isUnlocked(raw?.frame, 'frame'),
     nameEffect: isUnlocked(raw?.nameEffect, 'nameEffect'),
     guessEffect: isUnlocked(raw?.guessEffect, 'guessEffect'),
-    sabotageEffect: isUnlocked(raw?.sabotageEffect, 'sabotageEffect'),
     aura: isUnlocked(raw?.aura, 'aura'),
   };
 }
@@ -212,23 +194,21 @@ export function getAvatarEmojiFromEquipped(
 export function calculateMatchXp(stats: {
   wordsGuessedCount: number;
   drawingsGuessedCount: number;
-  sabotagesUsedCount: number;
   roundsPlayed: number;
 }): {
   guessXp: number;
-  drawAndSabotageXp: number;
+  drawXp: number;
   completionXp: number;
   totalXp: number;
 } {
   const guessXp = stats.wordsGuessedCount * 40;
-  const drawAndSabotageXp =
-    stats.drawingsGuessedCount * 30 + stats.sabotagesUsedCount * 15;
+  const drawXp = stats.drawingsGuessedCount * 30;
   const completionXp = 75 + stats.roundsPlayed * 10;
   return {
     guessXp,
-    drawAndSabotageXp,
+    drawXp,
     completionXp,
-    totalXp: guessXp + drawAndSabotageXp + completionXp,
+    totalXp: guessXp + drawXp + completionXp,
   };
 }
 
@@ -252,7 +232,6 @@ export function sanitizeSavePayload(
     level,
     wordsGuessed: clampNonNegInt(raw?.wordsGuessed, 1_000_000),
     drawingsGuessed: clampNonNegInt(raw?.drawingsGuessed, 1_000_000),
-    sabotagesUsed: clampNonNegInt(raw?.sabotagesUsed, 1_000_000),
     matchesPlayed: clampNonNegInt(raw?.matchesPlayed, 1_000_000),
     equipped: sanitizeEquippedLoadout(level, raw?.equipped),
   };

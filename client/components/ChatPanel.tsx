@@ -1,21 +1,9 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Bug,
-  Flame,
-  Gift,
-  Grid2x2,
-  PenTool,
-  RotateCcw,
-  Send,
-  Snowflake,
-  Sparkles,
-  Timer,
-  Zap,
-} from 'lucide-react';
+import { Send, Sparkles } from 'lucide-react';
 import { REWARD_BY_ID } from '@/lib/progression';
-import { ChatMessage, SabotageId } from '@/types/drawing';
+import { ChatMessage } from '@/types/drawing';
 
 interface ChatPanelProps {
   messages: ChatMessage[];
@@ -24,20 +12,6 @@ interface ChatPanelProps {
   isDrawingPhase: boolean;
   onSendGuess: (text: string) => void;
 }
-
-const SABOTAGE_ICONS: Record<
-  SabotageId,
-  React.ComponentType<{ className?: string }>
-> = {
-  hijackPen: PenTool,
-  inkRoomba: Bug,
-  slipperyIce: Snowflake,
-  kaleidoscope: Grid2x2,
-  flipWorld: RotateCcw,
-  double_trouble: Zap,
-  freebie: Gift,
-  rush_hour: Timer,
-};
 
 export default function ChatPanel({
   messages,
@@ -83,30 +57,6 @@ export default function ChatPanel({
         className="flex-1 space-y-1 overflow-y-auto pr-1 text-xs"
       >
         {messages.map((msg) => {
-          if (msg.type === 'sabotage') {
-            const Icon = msg.sabotageId
-              ? SABOTAGE_ICONS[msg.sabotageId]
-              : Flame;
-            const isChaosBanner =
-              msg.senderEquipped?.sabotageEffect === 'sabotage-chaos';
-            return (
-              <div
-                key={msg.id}
-                className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border-2 px-2 py-0.5 font-display text-[11px] font-bold text-[#18181B] shadow-[2px_2px_0px_#18181B] ${
-                  isChaosBanner
-                    ? 'animate-shake-alert border-[#991B1B] bg-gradient-to-r from-[#FCA5A5] via-[#FDBA74] to-[#FDE047]'
-                    : 'border-[#18181B] bg-[#F9A8D4]'
-                }`}
-              >
-                {isChaosBanner && (
-                  <Flame className="h-3.5 w-3.5 shrink-0 fill-[#DC2626] text-[#991B1B]" />
-                )}
-                <Icon className="h-3.5 w-3.5 shrink-0 stroke-[2.5]" />
-                <span className="truncate">{msg.text}</span>
-              </div>
-            );
-          }
-
           if (msg.type === 'correct') {
             const isGoldenFlash =
               msg.senderEquipped?.guessEffect === 'guess-golden-flash';

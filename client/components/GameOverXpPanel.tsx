@@ -102,8 +102,8 @@ export default function GameOverXpPanel({
 
       <div className="mt-1 flex items-center justify-between font-sans text-[10px] font-bold text-zinc-600 tabular-nums">
         <span>
-          Guess +{progression.guessXp} • Draw/Sab +{progression.drawAndSabotageXp}{' '}
-          • Match +{progression.completionXp}
+          Guess +{progression.guessXp} • Draw +{progression.drawXp} • Match +
+          {progression.completionXp}
         </span>
         <span>
           {activeLevel >= MAX_LEVEL

@@ -48,6 +48,7 @@ export default function LeaderboardPanel({
           const eq = p.equipped;
           const hasMythic = eq?.aura === 'aura-mythic';
           const isEmeraldFrame = eq?.frame === 'frame-emerald';
+          const isNeonPinkFrame = eq?.frame === 'frame-neon-pink';
           const isGoldCrownFrame = eq?.frame === 'frame-royal-gold';
           const nameEffect = eq?.nameEffect;
           const equippedTitle = eq?.title
@@ -58,9 +59,11 @@ export default function LeaderboardPanel({
             ? 'border-[2.5px] border-[#FACC15] animate-mythic-aura'
             : isGoldCrownFrame
               ? 'border-[3px] border-[#CA8A04] ring-2 ring-[#FACC15]'
-              : isEmeraldFrame
-                ? 'border-[3px] border-[#059669] ring-2 ring-[#34D399]'
-                : 'border-2 border-[#18181B]';
+              : isNeonPinkFrame
+                ? 'border-[3px] border-[#DB2777] ring-2 ring-[#F472B6]'
+                : isEmeraldFrame
+                  ? 'border-[3px] border-[#059669] ring-2 ring-[#34D399]'
+                  : 'border-2 border-[#18181B]';
 
           const nameClass =
             nameEffect === 'name-prismatic'

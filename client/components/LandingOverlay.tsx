@@ -3,10 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import {
   Award,
-  FlaskConical,
   KeyRound,
   Lock,
   Palette,
+  Pencil,
   Play,
   Sparkles,
   Users,
@@ -151,7 +151,7 @@ export default function LandingOverlay({
                 Sketch <span className="text-[#EC4899]">&amp;</span> Sabotage
               </h1>
               <p className="font-sans text-xs font-semibold text-zinc-600">
-                Draw fast • Guess faster • Sabotage friends
+                Draw fast • Guess faster • Play with friends
               </p>
             </div>
           </div>
@@ -275,11 +275,11 @@ export default function LandingOverlay({
           </button>
         </form>
 
-        {/* Footer info + Solo Lab link */}
+        {/* Footer info + Free Draw link */}
         <div className="mt-5 flex items-center justify-between border-t-[2.5px] border-[#18181B]/15 pt-3">
           <div className="flex items-center gap-1.5 font-sans text-xs font-semibold text-zinc-700">
             <Sparkles className="h-4 w-4 text-[#F59E0B]" />
-            <span>Up to 12 players • 100 Ink Coins</span>
+            <span>Up to 12 players • Instant rooms</span>
           </div>
 
           <button
@@ -287,8 +287,8 @@ export default function LandingOverlay({
             onClick={onOpenSandbox}
             className="inline-flex items-center gap-1.5 rounded-lg border-2 border-[#18181B] bg-[#F4EFE6] px-2.5 py-1 font-display text-xs font-bold text-[#18181B] shadow-[2px_2px_0px_#18181B] transition-all hover:bg-[#FEF08A] active:translate-y-0.5"
           >
-            <FlaskConical className="h-3.5 w-3.5 text-[#8B5CF6]" />
-            Solo Lab
+            <Pencil className="h-3.5 w-3.5 text-[#3B4CCA]" />
+            Free Draw
           </button>
         </div>
       </div>

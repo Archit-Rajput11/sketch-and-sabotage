@@ -7,7 +7,6 @@ import type { EquippedLoadout } from './progression';
 import {
   FillPayload,
   RoomSettings,
-  SabotageId,
   StrokeBatchPayload,
   VoteCategoryChoice,
 } from './types';
@@ -122,7 +121,6 @@ io.on('connection', (socket) => {
       xp?: number;
       wordsGuessed?: number;
       drawingsGuessed?: number;
-      sabotagesUsed?: number;
       matchesPlayed?: number;
     }) => {
       gameManager.handleUpdateEquipped(socket, payload ?? {});
@@ -137,7 +135,6 @@ io.on('connection', (socket) => {
       equipped?: Partial<EquippedLoadout> | null;
       wordsGuessed?: number;
       drawingsGuessed?: number;
-      sabotagesUsed?: number;
       matchesPlayed?: number;
     }) => {
       gameManager.handleExportKey(socket, payload ?? {});
@@ -196,23 +193,6 @@ io.on('connection', (socket) => {
 
   socket.on('chat:guess', (payload: { text: string }) => {
     gameManager.handleChatGuess(socket, payload ?? { text: '' });
-  });
-
-  socket.on(
-    'sabotage:trigger',
-    (payload: { slotIndex?: number; sabotageId?: SabotageId }) => {
-      if (!payload) return;
-      gameManager.handleTriggerSabotage(socket, payload);
-    }
-  );
-
-  socket.on('sabotage:testSelf', (payload: { sabotageId: SabotageId }) => {
-    if (!payload) return;
-    gameManager.handleTestSelfSabotage(socket, payload);
-  });
-
-  socket.on('sabotage:squashRoomba', () => {
-    gameManager.handleSquashRoomba(socket);
   });
 
   socket.on('disconnect', (reason) => {

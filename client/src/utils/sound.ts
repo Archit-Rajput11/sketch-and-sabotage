@@ -87,47 +87,6 @@ export function playCorrectChime(): void {
 }
 
 /**
- * Low bass thud + glitch sweep when a sabotage triggers.
- */
-export function playSabotageGlitch(): void {
-  if (muted) return;
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  const now = ctx.currentTime;
-
-  // Low bass thud
-  const bassOsc = ctx.createOscillator();
-  const bassGain = ctx.createGain();
-  bassOsc.type = 'sine';
-  bassOsc.frequency.setValueAtTime(145, now);
-  bassOsc.frequency.exponentialRampToValueAtTime(42, now + 0.24);
-  bassGain.gain.setValueAtTime(0.24, now);
-  bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
-  bassOsc.connect(bassGain);
-  bassGain.connect(ctx.destination);
-  bassOsc.start(now);
-  bassOsc.stop(now + 0.28);
-
-  // Glitchy square chirp
-  const glitchOsc = ctx.createOscillator();
-  const glitchGain = ctx.createGain();
-  glitchOsc.type = 'sawtooth';
-  glitchOsc.frequency.setValueAtTime(480, now + 0.02);
-  glitchOsc.frequency.setValueAtTime(210, now + 0.07);
-  glitchOsc.frequency.setValueAtTime(620, now + 0.11);
-  glitchOsc.frequency.exponentialRampToValueAtTime(110, now + 0.22);
-
-  glitchGain.gain.setValueAtTime(0.07, now + 0.02);
-  glitchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
-
-  glitchOsc.connect(glitchGain);
-  glitchGain.connect(ctx.destination);
-  glitchOsc.start(now + 0.02);
-  glitchOsc.stop(now + 0.24);
-}
-
-/**
  * Urgent ticking pulse during the final 10 seconds of a drawing round.
  */
 export function playUrgentTick(secondsLeft: number): void {

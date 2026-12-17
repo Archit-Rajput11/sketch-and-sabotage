@@ -58,7 +58,6 @@ export interface StrokeAction {
   normalizedSize: number;
   brushStyle?: BrushStyle;
   points: NormalizedPoint[];
-  isGhost: boolean;
   createdAt: number;
   relativeTimeMs?: number;
 }
@@ -68,110 +67,12 @@ export interface FillAction {
   type: 'fill';
   point: NormalizedPoint;
   color: string;
-  isGhost: boolean;
   createdAt: number;
   relativeTimeMs?: number;
 }
 
 export type CanvasAction = StrokeAction | FillAction;
 
-export type StandardSabotageId =
-  | 'hijackPen'
-  | 'inkRoomba'
-  | 'slipperyIce'
-  | 'kaleidoscope'
-  | 'flipWorld';
-
-export type RareSabotageId = 'double_trouble' | 'freebie' | 'rush_hour';
-
-export type SabotageId = StandardSabotageId | RareSabotageId;
-
-export interface SabotageTimers {
-  hijackPen: number;
-  inkRoomba: number;
-  slipperyIce: number;
-  kaleidoscope: number;
-  flipWorld: number;
-  double_trouble: number;
-  freebie: number;
-  rush_hour: number;
-}
-
-export interface SabotageHandCard {
-  slotIndex: number;
-  powerId: SabotageId;
-  label: string;
-  shortLabel: string;
-  shortDesc: string;
-  cost: number;
-  isRare: boolean;
-  targetPowerId?: StandardSabotageId;
-  used: boolean;
-}
-
-export interface RoombaState {
-  id: string;
-  active: boolean;
-  startedAt: number;
-  vx: number;
-  vy: number;
-  radius: number;
-  squashes: number;
-  maxSquashes: number;
-}
-
-export const STANDARD_SABOTAGE_IDS: StandardSabotageId[] = [
-  'flipWorld',
-  'slipperyIce',
-  'kaleidoscope',
-  'inkRoomba',
-  'hijackPen',
-];
-
-export const RARE_SABOTAGE_IDS: RareSabotageId[] = [
-  'double_trouble',
-  'freebie',
-  'rush_hour',
-];
-
-export const SABOTAGE_COSTS: Record<SabotageId, number> = {
-  flipWorld: 35,
-  slipperyIce: 40,
-  kaleidoscope: 45,
-  inkRoomba: 50,
-  hijackPen: 60,
-  double_trouble: 65,
-  freebie: 0,
-  rush_hour: 55,
-};
-
-export const SABOTAGE_DURATIONS_MS: Record<SabotageId, number> = {
-  hijackPen: 3500,
-  inkRoomba: 6000,
-  slipperyIce: 5000,
-  kaleidoscope: 5000,
-  flipWorld: 5000,
-  double_trouble: 5000,
-  freebie: 5000,
-  rush_hour: 5000,
-};
-
-export const SABOTAGE_LABELS: Record<SabotageId, string> = {
-  hijackPen: 'Hijack Pen',
-  inkRoomba: 'Ink Roomba',
-  slipperyIce: 'Slippery Ice',
-  kaleidoscope: 'Kaleidoscope',
-  flipWorld: 'Flip World',
-  double_trouble: 'Double Trouble',
-  freebie: 'Free Chaos',
-  rush_hour: 'Rush Hour',
-};
-
-export const HIJACK_PEN_COLOR = '#FF1E8A';
-export const SABOTAGE_DURATION_MS = 5000;
-export const SABOTAGE_COOLDOWN_MS = 10000;
-export const GHOST_INK_FADE_MS = 1500;
-export const STARTING_INK_COINS = 100;
 export const MAX_PLAYERS_PER_ROOM = 8;
 export const MIN_PLAYERS_TO_START = 2;
 
@@ -194,7 +95,6 @@ export interface Player {
   isBot: boolean;
   score: number;
   roundPoints: number;
-  inkCoins: number;
   hasGuessed: boolean;
   isHost: boolean;
   connected: boolean;
@@ -204,12 +104,9 @@ export interface Player {
   equipped: EquippedLoadout;
   wordsGuessedCount: number;
   drawingsGuessedCount: number;
-  sabotagesUsedCount: number;
   wordsGuessedTotal: number;
   drawingsGuessedTotal: number;
-  sabotagesUsedTotal: number;
   matchesPlayedTotal: number;
-  hand: SabotageHandCard[];
 }
 
 export interface PublicPlayer {
@@ -219,7 +116,6 @@ export interface PublicPlayer {
   isBot: boolean;
   score: number;
   roundPoints: number;
-  inkCoins: number;
   hasGuessed: boolean;
   isHost: boolean;
   connected: boolean;
@@ -230,12 +126,11 @@ export interface PublicPlayer {
 
 export interface ChatMessage {
   id: string;
-  type: 'guess' | 'system' | 'close' | 'correct' | 'sabotage';
+  type: 'guess' | 'system' | 'close' | 'correct';
   senderId?: string;
   senderName?: string;
   senderLevel?: number;
   senderEquipped?: EquippedLoadout;
-  sabotageId?: SabotageId;
   text: string;
   timestamp: number;
 }
@@ -252,8 +147,6 @@ export interface RoundEndSummary {
   }>;
   replayActions: CanvasAction[];
   roundDurationMs: number;
-  underFireBonus?: boolean;
-  rushHourBonus?: boolean;
 }
 
 export interface PublicRoomState {
@@ -272,11 +165,6 @@ export interface PublicRoomState {
   totalTurns: number;
   maskedWord: string;
   wordLength: number;
-  sabotageTimers: SabotageTimers;
-  sabotageCooldownEndsAt: number;
-  hijackedById: string | null;
-  hijackedByName: string | null;
-  roombaState: RoombaState | null;
   roundEndSummary: RoundEndSummary | null;
   gameOverProgression: Record<string, PlayerMatchProgression> | null;
 }
@@ -289,7 +177,6 @@ export interface StrokeBatchPayload {
   sizeKey: BrushSizeKey;
   normalizedSize: number;
   brushStyle?: BrushStyle;
-  isGhost: boolean;
   createdAt: number;
   points: NormalizedPoint[];
   isStart: boolean;
@@ -301,6 +188,5 @@ export interface FillPayload {
   actionId: string;
   point: NormalizedPoint;
   color: string;
-  isGhost: boolean;
   createdAt: number;
 }

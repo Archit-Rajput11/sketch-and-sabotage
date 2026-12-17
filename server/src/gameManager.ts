@@ -17,17 +17,10 @@ import {
   calculateMatchXp,
   getAvatarEmojiFromEquipped,
   getLevelFromXp,
-  getStartingInkCoinBonus,
   sanitizeEquippedLoadout,
   signSaveKey,
   verifySaveKey,
 } from './progression';
-import {
-  ROOMBA_INITIAL_VX,
-  ROOMBA_INITIAL_VY,
-  ROOMBA_RADIUS,
-  buildRoombaEraserStroke,
-} from './roombaMath';
 import {
   BrushSizeKey,
   BrushStyle,
@@ -39,9 +32,7 @@ import {
   DifficultyKey,
   FillAction,
   FillPayload,
-  GHOST_INK_FADE_MS,
   GamePhase,
-  HIJACK_PEN_COLOR,
   MAX_PLAYERS_PER_ROOM,
   MIN_PLAYERS_TO_START,
   MaxPlayersOption,
@@ -49,23 +40,9 @@ import {
   Player,
   PublicPlayer,
   PublicRoomState,
-  RARE_SABOTAGE_IDS,
   ROUND_END_DURATION_MS,
-  RareSabotageId,
   RoomSettings,
-  RoombaState,
   RoundEndSummary,
-  SABOTAGE_COOLDOWN_MS,
-  SABOTAGE_COSTS,
-  SABOTAGE_DURATIONS_MS,
-  SABOTAGE_DURATION_MS,
-  SABOTAGE_LABELS,
-  STANDARD_SABOTAGE_IDS,
-  STARTING_INK_COINS,
-  SabotageHandCard,
-  SabotageId,
-  SabotageTimers,
-  StandardSabotageId,
   StrokeAction,
   StrokeBatchPayload,
   TotalRoundsOption,
@@ -107,15 +84,6 @@ interface Room {
   hint30Sent: boolean;
   hint15Sent: boolean;
   actions: CanvasAction[];
-  ghostActions: CanvasAction[];
-  sabotageTimers: SabotageTimers;
-  sabotageCooldownEndsAt: number;
-  hijackedById: string | null;
-  hijackedByName: string | null;
-  roombaState: RoombaState | null;
-  roombaBotTimers: NodeJS.Timeout[];
-  drawerSabotagedThisTurn: boolean;
-  rushHourTriggeredThisTurn: boolean;
   roundEndSummary: RoundEndSummary | null;
   gameOverProgression: Record<string, PlayerMatchProgression> | null;
   messages: ChatMessage[];
@@ -131,95 +99,6 @@ const BRUSH_SIZE_MAP: Record<BrushSizeKey, number> = {
   L: 0.04,
   XL: 0.078,
 };
-
-function createEmptySabotageTimers(): SabotageTimers {
-  return {
-    hijackPen: 0,
-    inkRoomba: 0,
-    slipperyIce: 0,
-    kaleidoscope: 0,
-    flipWorld: 0,
-    double_trouble: 0,
-    freebie: 0,
-    rush_hour: 0,
-  };
-}
-
-const SABOTAGE_SHORT_LABELS: Record<SabotageId, string> = {
-  flipWorld: 'Flip',
-  slipperyIce: 'Ice Pen',
-  kaleidoscope: '4-Mirror',
-  inkRoomba: 'Roomba',
-  hijackPen: 'Hijack',
-  double_trouble: 'Double!',
-  freebie: 'Free Chaos',
-  rush_hour: 'Rush -10s',
-};
-
-const SABOTAGE_DESCS: Record<SabotageId, string> = {
-  flipWorld: '180° flip for Drawer only',
-  slipperyIce: 'Ice lag on Drawer brush',
-  kaleidoscope: '4-way mirror strokes',
-  inkRoomba: 'Bouncing bot erases ink',
-  hijackPen: 'Draw 3.5s in hot pink',
-  double_trouble: '2 random sabotages at once!',
-  freebie: '100% FREE random sabotage!',
-  rush_hour: '-10s round timer + pulse!',
-};
-
-function dealThreeCardHand(): SabotageHandCard[] {
-  const availableStandard: StandardSabotageId[] = [...STANDARD_SABOTAGE_IDS];
-  const availableRare: RareSabotageId[] = [...RARE_SABOTAGE_IDS];
-  const hand: SabotageHandCard[] = [];
-
-  for (let slotIndex = 0; slotIndex < 3; slotIndex++) {
-    const rollRare = Math.random() < 0.25 && availableRare.length > 0;
-    let powerId: SabotageId;
-    if (rollRare) {
-      const idx = Math.floor(Math.random() * availableRare.length);
-      powerId = availableRare.splice(idx, 1)[0];
-    } else {
-      const idx = Math.floor(Math.random() * availableStandard.length);
-      powerId = availableStandard.splice(idx, 1)[0];
-    }
-
-    const isRare =
-      powerId === 'double_trouble' ||
-      powerId === 'freebie' ||
-      powerId === 'rush_hour';
-
-    let targetPowerId: StandardSabotageId | undefined;
-    let label = SABOTAGE_LABELS[powerId];
-    let shortLabel = SABOTAGE_SHORT_LABELS[powerId];
-    let shortDesc = SABOTAGE_DESCS[powerId];
-
-    if (powerId === 'freebie') {
-      const candidatePool =
-        availableStandard.length > 0
-          ? availableStandard
-          : STANDARD_SABOTAGE_IDS;
-      targetPowerId =
-        candidatePool[Math.floor(Math.random() * candidatePool.length)];
-      label = `Free ${SABOTAGE_LABELS[targetPowerId]}`;
-      shortLabel = `Free ${SABOTAGE_SHORT_LABELS[targetPowerId]}`;
-      shortDesc = `0-coin ${SABOTAGE_LABELS[targetPowerId]}!`;
-    }
-
-    hand.push({
-      slotIndex,
-      powerId,
-      label,
-      shortLabel,
-      shortDesc,
-      cost: SABOTAGE_COSTS[powerId],
-      isRare,
-      targetPowerId,
-      used: false,
-    });
-  }
-
-  return hand;
-}
 
 function clamp01(val: number): number {
   if (!Number.isFinite(val)) return 0.5;
@@ -335,7 +214,6 @@ export class GameManager {
       level: player.level,
       wordsGuessed: player.wordsGuessedTotal,
       drawingsGuessed: player.drawingsGuessedTotal,
-      sabotagesUsed: player.sabotagesUsedTotal,
       matchesPlayed: player.matchesPlayedTotal,
       equipped: player.equipped,
     });
@@ -383,15 +261,6 @@ export class GameManager {
       hint30Sent: false,
       hint15Sent: false,
       actions: [],
-      ghostActions: [],
-      sabotageTimers: createEmptySabotageTimers(),
-      sabotageCooldownEndsAt: 0,
-      hijackedById: null,
-      hijackedByName: null,
-      roombaState: null,
-      roombaBotTimers: [],
-      drawerSabotagedThisTurn: false,
-      rushHourTriggeredThisTurn: false,
       roundEndSummary: null,
       gameOverProgression: null,
       messages: [],
@@ -409,7 +278,6 @@ export class GameManager {
       isBot: p.isBot,
       score: p.score,
       roundPoints: p.roundPoints,
-      inkCoins: p.inkCoins,
       hasGuessed: p.hasGuessed,
       isHost: p.isHost,
       connected: p.connected,
@@ -473,16 +341,6 @@ export class GameManager {
       totalTurns,
       maskedWord,
       wordLength: room.secretWord ? room.secretWord.replace(/ /g, '').length : 0,
-      sabotageTimers: { ...room.sabotageTimers },
-      sabotageCooldownEndsAt: room.sabotageCooldownEndsAt,
-      hijackedById:
-        room.sabotageTimers.hijackPen > now ? room.hijackedById : null,
-      hijackedByName:
-        room.sabotageTimers.hijackPen > now ? room.hijackedByName : null,
-      roombaState:
-        room.roombaState?.active && room.sabotageTimers.inkRoomba > now
-          ? { ...room.roombaState }
-          : null,
       roundEndSummary: room.roundEndSummary,
       gameOverProgression: room.gameOverProgression,
     };
@@ -501,7 +359,6 @@ export class GameManager {
       senderName?: string;
       senderLevel?: number;
       senderEquipped?: EquippedLoadout;
-      sabotageId?: SabotageId;
     }
   ): void {
     const msg: ChatMessage = {
@@ -511,7 +368,6 @@ export class GameManager {
       senderName: extra?.senderName,
       senderLevel: extra?.senderLevel,
       senderEquipped: extra?.senderEquipped,
-      sabotageId: extra?.sabotageId,
       text,
       timestamp: Date.now(),
     };
@@ -535,51 +391,6 @@ export class GameManager {
       timestamp: Date.now(),
     };
     this.io.to(socketId).emit('chat:message', msg);
-  }
-
-  private clearRoombaBotTimers(room: Room): void {
-    for (const timer of room.roombaBotTimers) {
-      clearTimeout(timer);
-    }
-    room.roombaBotTimers = [];
-  }
-
-  private finalizeRoomba(
-    room: Room,
-    endedAt: number,
-    wasSquashed: boolean
-  ): void {
-    this.clearRoombaBotTimers(room);
-    const rs = room.roombaState;
-    if (!rs || !rs.active) return;
-
-    rs.active = false;
-    room.sabotageTimers.inkRoomba = 0;
-
-    const eraserStroke = buildRoombaEraserStroke(
-      rs.id,
-      rs.startedAt,
-      endedAt,
-      rs.vx,
-      rs.vy,
-      rs.radius,
-      Math.max(0, endedAt - room.roundStartedAt)
-    );
-    room.actions.push(eraserStroke);
-    room.roombaState = null;
-
-    this.io.to(room.roomCode).emit('sabotage:roombaEnded', {
-      stroke: eraserStroke,
-      squashed: wasSquashed,
-    });
-
-    if (wasSquashed) {
-      this.io.to(room.roomCode).emit('sabotage:roombaSquashed', {
-        roomCode: room.roomCode,
-      });
-      this.emitSystemMessage(room, '🐛 Roomba squashed!');
-    }
-    this.broadcastState(room);
   }
 
   private ensureRoomLoop(room: Room): void {
@@ -663,7 +474,6 @@ export class GameManager {
     let equipped: EquippedLoadout;
     let wordsGuessedTotal = 0;
     let drawingsGuessedTotal = 0;
-    let sabotagesUsedTotal = 0;
     let matchesPlayedTotal = 0;
 
     if (verified && verified.valid) {
@@ -672,7 +482,6 @@ export class GameManager {
       equipped = verified.profile.equipped;
       wordsGuessedTotal = verified.profile.wordsGuessed;
       drawingsGuessedTotal = verified.profile.drawingsGuessed;
-      sabotagesUsedTotal = verified.profile.sabotagesUsed;
       matchesPlayedTotal = verified.profile.matchesPlayed;
     } else {
       safeXp = Math.max(
@@ -695,7 +504,6 @@ export class GameManager {
       isBot: false,
       score: 0,
       roundPoints: 0,
-      inkCoins: STARTING_INK_COINS + getStartingInkCoinBonus(level),
       hasGuessed: false,
       isHost,
       connected: true,
@@ -705,12 +513,9 @@ export class GameManager {
       equipped,
       wordsGuessedCount: 0,
       drawingsGuessedCount: 0,
-      sabotagesUsedCount: 0,
       wordsGuessedTotal,
       drawingsGuessedTotal,
-      sabotagesUsedTotal,
       matchesPlayedTotal,
-      hand: [],
     };
 
     room.players.push(player);
@@ -737,11 +542,6 @@ export class GameManager {
   }
 
   private syncPlayerAfterJoin(socket: Socket, room: Room, player: Player): void {
-    const now = Date.now();
-    const activeGhosts = room.ghostActions.filter(
-      (g) => now - g.createdAt < GHOST_INK_FADE_MS
-    );
-
     socket.emit('room:joined', {
       roomCode: room.roomCode,
       playerId: player.id,
@@ -753,7 +553,6 @@ export class GameManager {
 
     socket.emit('canvas:sync', {
       actions: room.actions,
-      ghostActions: activeGhosts,
     });
 
     socket.emit('chat:history', {
@@ -771,8 +570,6 @@ export class GameManager {
           secretWord: room.secretWord,
         });
       }
-    } else if (room.phase === 'DRAWING' && player.hand.length > 0) {
-      socket.emit('sabotage:handDealt', { hand: player.hand });
     }
   }
 
@@ -1031,7 +828,6 @@ export class GameManager {
       xp?: number;
       wordsGuessed?: number;
       drawingsGuessed?: number;
-      sabotagesUsed?: number;
       matchesPlayed?: number;
     }
   ): void {
@@ -1056,7 +852,6 @@ export class GameManager {
             xp: 0,
             wordsGuessed: 0,
             drawingsGuessed: 0,
-            sabotagesUsed: 0,
             matchesPlayed: 0,
             equipped: payload.equipped ?? undefined,
           };
@@ -1118,12 +913,7 @@ export class GameManager {
         player.avatar = getAvatarEmojiFromEquipped(player.equipped, player.avatar);
         player.wordsGuessedTotal = profile.wordsGuessed;
         player.drawingsGuessedTotal = profile.drawingsGuessed;
-        player.sabotagesUsedTotal = profile.sabotagesUsed;
         player.matchesPlayedTotal = profile.matchesPlayed;
-        if (room.phase === 'LOBBY') {
-          player.inkCoins =
-            STARTING_INK_COINS + getStartingInkCoinBonus(player.level);
-        }
         this.broadcastState(room);
       }
     }
@@ -1340,11 +1130,9 @@ export class GameManager {
     for (const p of room.players) {
       p.score = 0;
       p.roundPoints = 0;
-      p.inkCoins = STARTING_INK_COINS + getStartingInkCoinBonus(p.level);
       p.hasGuessed = false;
       p.wordsGuessedCount = 0;
       p.drawingsGuessedCount = 0;
-      p.sabotagesUsedCount = 0;
     }
 
     room.currentRound = 0;
@@ -1429,26 +1217,15 @@ export class GameManager {
     room.hint30Sent = false;
     room.hint15Sent = false;
     room.actions = [];
-    room.ghostActions = [];
-    this.clearRoombaBotTimers(room);
-    room.sabotageTimers = createEmptySabotageTimers();
-    room.sabotageCooldownEndsAt = 0;
-    room.hijackedById = null;
-    room.hijackedByName = null;
-    room.roombaState = null;
-    room.drawerSabotagedThisTurn = false;
-    room.rushHourTriggeredThisTurn = false;
     room.roundEndSummary = null;
 
     for (const p of room.players) {
       p.hasGuessed = false;
       p.roundPoints = 0;
-      p.hand = [];
     }
 
     this.io.to(room.roomCode).emit('canvas:sync', {
       actions: [],
-      ghostActions: [],
     });
 
     this.broadcastState(room);
@@ -1513,20 +1290,6 @@ export class GameManager {
     room.pendingWordOptions = [];
     room.roundStartedAt = now;
     room.phaseEndsAt = now + DRAWING_DURATION_MS;
-    room.rushHourTriggeredThisTurn = false;
-
-    for (const p of room.players) {
-      if (p.id === room.drawerId || p.isBot) {
-        p.hand = [];
-      } else {
-        p.hand = dealThreeCardHand();
-        if (p.connected && p.socketId) {
-          this.io.to(p.socketId).emit('sabotage:handDealt', {
-            hand: p.hand,
-          });
-        }
-      }
-    }
 
     const drawer = room.players.find((p) => p.id === room.drawerId);
     this.broadcastState(room);
@@ -1543,38 +1306,24 @@ export class GameManager {
   private applyStrokeBatch(
     room: Room,
     payload: StrokeBatchPayload,
-    excludeSocket?: Socket,
-    senderId?: string
+    excludeSocket?: Socket
   ): void {
     const cleanPoints = sanitizePoints(payload.points);
     if (cleanPoints.length === 0) return;
 
     const now = Date.now();
-    const isHijackActive = Boolean(
-      room.hijackedById && room.sabotageTimers.hijackPen > now
+    const effectiveSizeKey = payload.sizeKey;
+    const effectiveTool = payload.tool;
+    const effectiveColor = payload.color;
+    const effectiveNormalizedSize = Math.min(
+      0.12,
+      Math.max(0.004, Number(payload.normalizedSize) || 0.02)
     );
-    const isHijackerStroke = Boolean(
-      isHijackActive && senderId && senderId === room.hijackedById
-    );
-
-    const effectiveSizeKey: BrushSizeKey = isHijackerStroke
-      ? 'M'
-      : payload.sizeKey;
-    const effectiveTool: 'brush' | 'eraser' = isHijackerStroke
-      ? 'brush'
-      : payload.tool;
-    const effectiveColor = isHijackerStroke ? HIJACK_PEN_COLOR : payload.color;
-    const effectiveNormalizedSize = isHijackerStroke
-      ? BRUSH_SIZE_MAP.M
-      : Math.min(
-          0.12,
-          Math.max(0.004, Number(payload.normalizedSize) || 0.02)
-        );
 
     const drawer = room.players.find((p) => p.id === room.drawerId);
     const drawerLevel = drawer?.level ?? 1;
     let effectiveBrushStyle: BrushStyle = 'solid';
-    if (effectiveTool === 'brush' && !isHijackerStroke) {
+    if (effectiveTool === 'brush') {
       if (payload.brushStyle === 'rainbow' && drawerLevel >= 15) {
         effectiveBrushStyle = 'rainbow';
       } else if (payload.brushStyle === 'neon' && drawerLevel >= 30) {
@@ -1601,7 +1350,6 @@ export class GameManager {
         normalizedSize: effectiveNormalizedSize,
         brushStyle: effectiveBrushStyle,
         points: cleanPoints,
-        isGhost: false,
         createdAt: now,
         relativeTimeMs: Math.max(0, now - room.roundStartedAt),
       };
@@ -1616,7 +1364,6 @@ export class GameManager {
       sizeKey: effectiveSizeKey,
       normalizedSize: effectiveNormalizedSize,
       brushStyle: effectiveBrushStyle,
-      isGhost: false,
       createdAt: now,
       points: cleanPoints,
       isStart: Boolean(payload.isStart),
@@ -1643,58 +1390,18 @@ export class GameManager {
     if (!room || room.phase !== 'DRAWING' || room.drawerId !== botId) return;
 
     const now = Date.now();
-    // Hijack Pen locks out the bot's pen while active
-    if (room.hijackedById && room.sabotageTimers.hijackPen > now) return;
-
-    const isFlipWorld = room.sabotageTimers.flipWorld > now;
-    const isSlippery = room.sabotageTimers.slipperyIce > now;
-    const isKaleidoscope = room.sabotageTimers.kaleidoscope > now;
-
-    const transformedPoints = points.map((p, idx) => {
-      let x = isFlipWorld ? 1 - p.x : p.x;
-      let y = isFlipWorld ? 1 - p.y : p.y;
-      if (isSlippery) {
-        const slideT = now / 170 + idx * 0.45;
-        x += Math.sin(slideT) * 0.035;
-        y += Math.cos(slideT * 0.9) * 0.035;
-      }
-      return {
-        x: clamp01(x),
-        y: clamp01(y),
-      };
+    this.applyStrokeBatch(room, {
+      roomCode,
+      strokeId,
+      tool: 'brush',
+      color: template.color,
+      sizeKey: template.sizeKey,
+      normalizedSize: BRUSH_SIZE_MAP[template.sizeKey],
+      createdAt: now,
+      points,
+      isStart,
+      isEnd,
     });
-
-    const emitVariant = (suffix: string, pts: NormalizedPoint[]) => {
-      this.applyStrokeBatch(room, {
-        roomCode,
-        strokeId: suffix ? `${strokeId}-${suffix}` : strokeId,
-        tool: 'brush',
-        color: template.color,
-        sizeKey: template.sizeKey,
-        normalizedSize: BRUSH_SIZE_MAP[template.sizeKey],
-        isGhost: false,
-        createdAt: now,
-        points: pts,
-        isStart,
-        isEnd,
-      });
-    };
-
-    emitVariant('', transformedPoints);
-    if (isKaleidoscope) {
-      emitVariant(
-        'mx',
-        transformedPoints.map((pt) => ({ x: 1 - pt.x, y: pt.y }))
-      );
-      emitVariant(
-        'my',
-        transformedPoints.map((pt) => ({ x: pt.x, y: 1 - pt.y }))
-      );
-      emitVariant(
-        'mxy',
-        transformedPoints.map((pt) => ({ x: 1 - pt.x, y: 1 - pt.y }))
-      );
-    }
   }
 
   public handleStrokeBatch(socket: Socket, payload: StrokeBatchPayload): void {
@@ -1702,19 +1409,9 @@ export class GameManager {
     if (!session) return;
     const room = this.rooms.get(session.roomCode);
     if (!room || room.phase !== 'DRAWING') return;
+    if (room.drawerId !== session.playerId) return;
 
-    const now = Date.now();
-    const isHijackActive = Boolean(
-      room.hijackedById && room.sabotageTimers.hijackPen > now
-    );
-
-    if (isHijackActive) {
-      if (session.playerId !== room.hijackedById) return;
-    } else if (room.drawerId !== session.playerId) {
-      return;
-    }
-
-    this.applyStrokeBatch(room, payload, socket, session.playerId);
+    this.applyStrokeBatch(room, payload, socket);
   }
 
   public handleFill(socket: Socket, payload: FillPayload): void {
@@ -1725,14 +1422,6 @@ export class GameManager {
     if (room.drawerId !== session.playerId) return;
 
     const now = Date.now();
-    if (
-      room.hijackedById &&
-      room.sabotageTimers.hijackPen > now &&
-      room.hijackedById !== session.playerId
-    ) {
-      return;
-    }
-
     const cleanPoint: NormalizedPoint = {
       x: clamp01(Number(payload.point?.x)),
       y: clamp01(Number(payload.point?.y)),
@@ -1743,7 +1432,6 @@ export class GameManager {
       type: 'fill',
       point: cleanPoint,
       color: payload.color,
-      isGhost: false,
       createdAt: now,
       relativeTimeMs: Math.max(0, now - room.roundStartedAt),
     };
@@ -1759,30 +1447,12 @@ export class GameManager {
     if (!room || room.phase !== 'DRAWING') return;
     if (room.drawerId !== session.playerId) return;
 
-    const now = Date.now();
-    if (
-      room.hijackedById &&
-      room.sabotageTimers.hijackPen > now &&
-      room.hijackedById !== session.playerId
-    ) {
-      return;
-    }
-    room.ghostActions = room.ghostActions.filter(
-      (g) => now - g.createdAt < GHOST_INK_FADE_MS
-    );
-
-    const lastGhost = room.ghostActions[room.ghostActions.length - 1];
-    const lastPerm = room.actions[room.actions.length - 1];
-
-    if (lastGhost && (!lastPerm || lastGhost.createdAt > lastPerm.createdAt)) {
-      room.ghostActions.pop();
-    } else if (lastPerm) {
+    if (room.actions.length > 0) {
       room.actions.pop();
     }
 
     this.io.to(room.roomCode).emit('canvas:sync', {
       actions: room.actions,
-      ghostActions: room.ghostActions,
     });
   }
 
@@ -1793,21 +1463,10 @@ export class GameManager {
     if (!room || room.phase !== 'DRAWING') return;
     if (room.drawerId !== session.playerId) return;
 
-    const now = Date.now();
-    if (
-      room.hijackedById &&
-      room.sabotageTimers.hijackPen > now &&
-      room.hijackedById !== session.playerId
-    ) {
-      return;
-    }
-
     room.actions = [];
-    room.ghostActions = [];
 
     this.io.to(room.roomCode).emit('canvas:sync', {
       actions: [],
-      ghostActions: [],
     });
   }
 
@@ -1862,7 +1521,6 @@ export class GameManager {
       player.hasGuessed = true;
       player.roundPoints += pointsEarned;
       player.score += pointsEarned;
-      player.inkCoins += 25;
       player.wordsGuessedCount += 1;
 
       const drawer = room.players.find((p) => p.id === room.drawerId);
@@ -1947,337 +1605,14 @@ export class GameManager {
     this.processGuess(room, player, payload.text);
   }
 
-  private executeSabotagePower(
-    room: Room,
-    triggerPlayer: Player,
-    powerId: SabotageId,
-    now: number,
-    options?: {
-      targetPowerId?: StandardSabotageId;
-      costPaid?: number;
-      isTestSelf?: boolean;
-    }
-  ): void {
-    const costPaid = options?.costPaid ?? 0;
-    const isTestSelf = Boolean(options?.isTestSelf);
-    const prefix = isTestSelf ? '🧪 ' : `${triggerPlayer.name} → `;
-
-    const activateStandard = (stdId: StandardSabotageId) => {
-      const durationMs = SABOTAGE_DURATIONS_MS[stdId] ?? SABOTAGE_DURATION_MS;
-      const expiresAt = now + durationMs;
-      room.sabotageTimers[stdId] = expiresAt;
-      if (stdId === 'hijackPen') {
-        room.hijackedById = triggerPlayer.id;
-        room.hijackedByName = triggerPlayer.name;
-      } else if (stdId === 'inkRoomba') {
-        this.activateInkRoomba(room, now);
-      }
-
-      this.io.to(room.roomCode).emit('sabotage:triggered', {
-        sabotageId: stdId,
-        triggeredById: triggerPlayer.id,
-        triggeredByName: triggerPlayer.name,
-        cost: costPaid,
-        expiresAt,
-        cooldownEndsAt: room.sabotageCooldownEndsAt,
-      });
-    };
-
-    if (powerId === 'double_trouble') {
-      const pool = [...STANDARD_SABOTAGE_IDS].sort(() => Math.random() - 0.5);
-      const first = pool[0];
-      const second = pool[1];
-      activateStandard(first);
-      activateStandard(second);
-
-      const badgeExp = now + SABOTAGE_DURATIONS_MS.double_trouble;
-      room.sabotageTimers.double_trouble = badgeExp;
-      this.io.to(room.roomCode).emit('sabotage:triggered', {
-        sabotageId: 'double_trouble',
-        triggeredById: triggerPlayer.id,
-        triggeredByName: triggerPlayer.name,
-        cost: costPaid,
-        expiresAt: badgeExp,
-        cooldownEndsAt: room.sabotageCooldownEndsAt,
-      });
-
-      this.emitSystemMessage(
-        room,
-        `${prefix}Double (${SABOTAGE_SHORT_LABELS[first]} + ${SABOTAGE_SHORT_LABELS[second]})`,
-        'sabotage',
-        {
-          senderId: triggerPlayer.id,
-          senderName: triggerPlayer.name,
-          senderLevel: triggerPlayer.level,
-          senderEquipped: triggerPlayer.equipped,
-          sabotageId: 'double_trouble',
-        }
-      );
-      return;
-    }
-
-    if (powerId === 'freebie') {
-      const target =
-        options?.targetPowerId ??
-        STANDARD_SABOTAGE_IDS[
-          Math.floor(Math.random() * STANDARD_SABOTAGE_IDS.length)
-        ];
-      activateStandard(target);
-      this.emitSystemMessage(
-        room,
-        `${prefix}Free ${SABOTAGE_LABELS[target]}!`,
-        'sabotage',
-        {
-          senderId: triggerPlayer.id,
-          senderName: triggerPlayer.name,
-          senderLevel: triggerPlayer.level,
-          senderEquipped: triggerPlayer.equipped,
-          sabotageId: 'freebie',
-        }
-      );
-      return;
-    }
-
-    if (powerId === 'rush_hour') {
-      if (room.phaseEndsAt) {
-        const minEndsAt = now + 15_000;
-        if (room.phaseEndsAt > minEndsAt) {
-          room.phaseEndsAt = Math.max(minEndsAt, room.phaseEndsAt - 10_000);
-        }
-      }
-      const rushExpiresAt = room.phaseEndsAt ?? now + 5000;
-      room.sabotageTimers.rush_hour = rushExpiresAt;
-      room.rushHourTriggeredThisTurn = true;
-
-      this.io.to(room.roomCode).emit('sabotage:triggered', {
-        sabotageId: 'rush_hour',
-        triggeredById: triggerPlayer.id,
-        triggeredByName: triggerPlayer.name,
-        cost: costPaid,
-        expiresAt: rushExpiresAt,
-        cooldownEndsAt: room.sabotageCooldownEndsAt,
-      });
-
-      this.emitSystemMessage(
-        room,
-        `${prefix}Rush Hour (-10s)!`,
-        'sabotage',
-        {
-          senderId: triggerPlayer.id,
-          senderName: triggerPlayer.name,
-          senderLevel: triggerPlayer.level,
-          senderEquipped: triggerPlayer.equipped,
-          sabotageId: 'rush_hour',
-        }
-      );
-      return;
-    }
-
-    // Standard sabotage power
-    activateStandard(powerId);
-    this.emitSystemMessage(
-      room,
-      `${prefix}${SABOTAGE_LABELS[powerId]}`,
-      'sabotage',
-      {
-        senderId: triggerPlayer.id,
-        senderName: triggerPlayer.name,
-        senderLevel: triggerPlayer.level,
-        senderEquipped: triggerPlayer.equipped,
-        sabotageId: powerId,
-      }
-    );
-  }
-
-  public handleTriggerSabotage(
-    socket: Socket,
-    payload: { slotIndex?: number; sabotageId?: SabotageId }
-  ): void {
-    const session = this.socketToSession.get(socket.id);
-    if (!session) return;
-    const room = this.rooms.get(session.roomCode);
-    if (!room || room.phase !== 'DRAWING') return;
-
-    const player = room.players.find((p) => p.id === session.playerId);
-    if (!player) return;
-
-    if (player.id === room.drawerId) {
-      socket.emit('room:error', {
-        message: 'Drawers cannot sabotage themselves.',
-      });
-      return;
-    }
-
-    let card: SabotageHandCard | undefined;
-    if (
-      typeof payload.slotIndex === 'number' &&
-      payload.slotIndex >= 0 &&
-      payload.slotIndex < player.hand.length
-    ) {
-      card = player.hand[payload.slotIndex];
-    } else if (payload.sabotageId) {
-      card = player.hand.find(
-        (c) => !c.used && c.powerId === payload.sabotageId
-      );
-    }
-
-    if (!card) {
-      socket.emit('room:error', {
-        message: 'Card not in your dealt 3-card hand.',
-      });
-      return;
-    }
-
-    if (card.used) {
-      socket.emit('room:error', {
-        message: 'Card already used this turn!',
-      });
-      return;
-    }
-
-    const now = Date.now();
-    if (now < room.sabotageCooldownEndsAt) {
-      const waitSec = Math.ceil((room.sabotageCooldownEndsAt - now) / 1000);
-      socket.emit('room:error', {
-        message: `Global sabotage cooldown active (${waitSec}s remaining).`,
-      });
-      return;
-    }
-
-    if (player.inkCoins < card.cost) {
-      socket.emit('room:error', {
-        message: `Not enough Ink Coins! Need ${card.cost} coins (you have ${player.inkCoins}).`,
-      });
-      return;
-    }
-
-    player.inkCoins -= card.cost;
-    player.sabotagesUsedCount += 1;
-    card.used = true;
-    room.drawerSabotagedThisTurn = true;
-    room.sabotageCooldownEndsAt = now + SABOTAGE_COOLDOWN_MS;
-
-    this.executeSabotagePower(room, player, card.powerId, now, {
-      targetPowerId: card.targetPowerId,
-      costPaid: card.cost,
-      isTestSelf: false,
-    });
-
-    socket.emit('sabotage:handDealt', { hand: player.hand });
-    this.broadcastState(room);
-  }
-
-  private activateInkRoomba(room: Room, now: number): void {
-    if (room.roombaState?.active) {
-      this.finalizeRoomba(room, now, false);
-    }
-    this.clearRoombaBotTimers(room);
-
-    room.roombaState = {
-      id: `roomba-${crypto.randomUUID()}`,
-      active: true,
-      startedAt: now,
-      vx: (Math.random() < 0.5 ? 1 : -1) * ROOMBA_INITIAL_VX,
-      vy: (Math.random() < 0.5 ? 1 : -1) * ROOMBA_INITIAL_VY,
-      radius: ROOMBA_RADIUS,
-      squashes: 0,
-      maxSquashes: 3,
-    };
-
-    const drawer = room.players.find((p) => p.id === room.drawerId);
-    if (drawer?.isBot) {
-      [1000, 2000, 3000].forEach((delay) => {
-        const timer = setTimeout(() => {
-          if (room.phase !== 'DRAWING' || !room.roombaState?.active) return;
-          this.applyRoombaSquash(room);
-        }, delay);
-        room.roombaBotTimers.push(timer);
-      });
-    }
-  }
-
-  private applyRoombaSquash(room: Room): void {
-    const rs = room.roombaState;
-    if (!rs || !rs.active) return;
-    const now = Date.now();
-    if (room.sabotageTimers.inkRoomba <= now) return;
-
-    rs.squashes += 1;
-    if (rs.squashes >= rs.maxSquashes) {
-      this.finalizeRoomba(room, now, true);
-    } else {
-      this.broadcastState(room);
-    }
-  }
-
-  public handleSquashRoomba(socket: Socket): void {
-    const session = this.socketToSession.get(socket.id);
-    if (!session) return;
-    const room = this.rooms.get(session.roomCode);
-    if (!room || room.phase !== 'DRAWING') return;
-    if (room.drawerId !== session.playerId) return;
-    if (!room.roombaState?.active) return;
-
-    this.applyRoombaSquash(room);
-  }
-
-  public handleTestSelfSabotage(
-    socket: Socket,
-    payload: { sabotageId: SabotageId }
-  ): void {
-    const session = this.socketToSession.get(socket.id);
-    if (!session) return;
-    const room = this.rooms.get(session.roomCode);
-    if (!room || room.phase !== 'DRAWING') return;
-
-    const player = room.players.find((p) => p.id === session.playerId);
-    if (!player || player.id !== room.drawerId) return;
-
-    const hasBotsOrSolo =
-      room.players.some((p) => p.isBot) ||
-      room.players.filter((p) => !p.isBot).length <= 1;
-    if (!hasBotsOrSolo) return;
-
-    const sabotageId = payload.sabotageId;
-    if (!(sabotageId in SABOTAGE_COSTS)) return;
-
-    const now = Date.now();
-    room.drawerSabotagedThisTurn = true;
-    this.executeSabotagePower(room, player, sabotageId, now, {
-      costPaid: 0,
-      isTestSelf: true,
-    });
-    this.broadcastState(room);
-  }
-
   private beginRoundEnd(room: Room): void {
     const now = Date.now();
     this.botController.stopRoundActions(room.roomCode);
-    if (room.roombaState?.active) {
-      this.finalizeRoomba(room, now, false);
-    }
-    this.clearRoombaBotTimers(room);
 
     room.phase = 'ROUND_END';
     room.phaseEndsAt = now + ROUND_END_DURATION_MS;
-    room.sabotageTimers = createEmptySabotageTimers();
-    room.hijackedById = null;
-    room.hijackedByName = null;
-    room.roombaState = null;
 
     const drawer = room.players.find((p) => p.id === room.drawerId);
-    let underFireBonus = false;
-    let rushHourBonus = false;
-    if (room.drawerSabotagedThisTurn && room.drawerBaseAwarded && drawer) {
-      drawer.roundPoints += 50;
-      drawer.score += 50;
-      underFireBonus = true;
-    }
-    if (room.rushHourTriggeredThisTurn && room.drawerBaseAwarded && drawer) {
-      drawer.roundPoints += 50;
-      drawer.score += 50;
-      rushHourBonus = true;
-    }
 
     room.roundEndSummary = {
       secretWord: room.secretWord,
@@ -2291,17 +1626,9 @@ export class GameManager {
       })),
       replayActions: room.actions.slice(),
       roundDurationMs: Math.max(1000, now - room.roundStartedAt),
-      underFireBonus,
-      rushHourBonus,
     };
 
     this.broadcastState(room);
-    if (underFireBonus && drawer) {
-      this.emitSystemMessage(room, `🔥 ${drawer.name} Under Fire +50`);
-    }
-    if (rushHourBonus && drawer) {
-      this.emitSystemMessage(room, `⏱️ ${drawer.name} Rush Clutch +50`);
-    }
     this.emitSystemMessage(room, `Word: ${room.secretWord.toUpperCase()}`);
   }
 
@@ -2313,8 +1640,6 @@ export class GameManager {
     room.currentCategory = null;
     room.secretWord = '';
     room.pendingWordOptions = [];
-    room.sabotageTimers = createEmptySabotageTimers();
-    room.sabotageCooldownEndsAt = 0;
 
     const roundsPlayed = room.roomSettings.totalRounds;
     const progressionRecord: Record<string, PlayerMatchProgression> = {};
@@ -2324,7 +1649,6 @@ export class GameManager {
       const xpCalc = calculateMatchXp({
         wordsGuessedCount: p.wordsGuessedCount,
         drawingsGuessedCount: p.drawingsGuessedCount,
-        sabotagesUsedCount: p.sabotagesUsedCount,
         roundsPlayed,
       });
       const newXp = previousXp + xpCalc.totalXp;
@@ -2333,7 +1657,6 @@ export class GameManager {
       p.level = newLevel;
       p.wordsGuessedTotal += p.wordsGuessedCount;
       p.drawingsGuessedTotal += p.drawingsGuessedCount;
-      p.sabotagesUsedTotal += p.sabotagesUsedCount;
       p.matchesPlayedTotal += 1;
 
       const unlockedRewards = REWARD_CATALOG.filter(
@@ -2349,10 +1672,9 @@ export class GameManager {
         newLevel,
         wordsGuessedCount: p.wordsGuessedCount,
         drawingsGuessedCount: p.drawingsGuessedCount,
-        sabotagesUsedCount: p.sabotagesUsedCount,
         roundsPlayed,
         guessXp: xpCalc.guessXp,
-        drawAndSabotageXp: xpCalc.drawAndSabotageXp,
+        drawXp: xpCalc.drawXp,
         completionXp: xpCalc.completionXp,
         unlockedRewards,
         saveKey: signed.saveKey,
@@ -2395,27 +1717,8 @@ export class GameManager {
     }
 
     if (room.phase === 'DRAWING' && room.phaseEndsAt) {
-      room.ghostActions = room.ghostActions.filter(
-        (g) => now - g.createdAt < GHOST_INK_FADE_MS
-      );
-
       const remainingMs = room.phaseEndsAt - now;
       let stateChanged = false;
-
-      if (room.hijackedById && now >= room.sabotageTimers.hijackPen) {
-        room.hijackedById = null;
-        room.hijackedByName = null;
-        stateChanged = true;
-      }
-
-      if (
-        room.roombaState?.active &&
-        room.sabotageTimers.inkRoomba > 0 &&
-        now >= room.sabotageTimers.inkRoomba
-      ) {
-        this.finalizeRoomba(room, room.sabotageTimers.inkRoomba, false);
-        stateChanged = false; // finalizeRoomba already broadcasts
-      }
 
       if (!room.hint30Sent && remainingMs <= 30_000) {
         room.hint30Sent = true;
@@ -2501,7 +1804,6 @@ export class GameManager {
 
     const remainingHumans = room.players.filter((p) => !p.isBot);
     if (remainingHumans.length === 0) {
-      this.clearRoombaBotTimers(room);
       this.stopRoomLoop(room);
       this.botController.cleanupRoom(room.roomCode);
       this.rooms.delete(room.roomCode);

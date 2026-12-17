@@ -24,7 +24,6 @@ interface DrawingToolbarProps {
   brushSize: BrushSizeKey;
   brushStyle?: BrushStyle;
   playerLevel?: number;
-  isChonkyBrush: boolean;
   canUndo: boolean;
   canClear: boolean;
   variant?: 'sidebar' | 'dock';
@@ -84,7 +83,6 @@ export default function DrawingToolbar({
   brushSize,
   brushStyle = 'solid',
   playerLevel = 1,
-  isChonkyBrush,
   canUndo,
   canClear,
   variant = 'dock',
@@ -95,9 +93,8 @@ export default function DrawingToolbar({
   onUndo,
   onClear,
 }: DrawingToolbarProps) {
-  const effectiveTool: ToolType =
-    isChonkyBrush && activeTool === 'eraser' ? 'brush' : activeTool;
-  const effectiveSize: BrushSizeKey = isChonkyBrush ? 'XL' : brushSize;
+  const effectiveTool = activeTool;
+  const effectiveSize = brushSize;
 
   const isSidebar = variant === 'sidebar';
 
@@ -113,12 +110,6 @@ export default function DrawingToolbar({
           <span className="font-display text-sm font-bold tracking-wide text-[#18181B] uppercase">
             Art Supply Box
           </span>
-          {isChonkyBrush && (
-            <span className="inline-flex items-center gap-1 rounded-md border-2 border-[#18181B] bg-[#EC4899] px-1.5 py-0.5 font-display text-[10px] font-bold text-white">
-              <Lock className="h-2.5 w-2.5" />
-              XL
-            </span>
-          )}
         </div>
       )}
 
@@ -182,25 +173,19 @@ export default function DrawingToolbar({
           <div className="grid grid-cols-4 gap-1">
             {BRUSH_SIZE_KEYS.map((size) => {
               const selected = effectiveSize === size;
-              const lockedOut = isChonkyBrush && size !== 'XL';
               return (
                 <button
                   key={size}
                   type="button"
-                  disabled={lockedOut}
                   aria-label={`Brush size ${size}`}
                   aria-pressed={selected}
                   onClick={() => onSelectSize(size)}
                   className={`flex h-8 min-w-[28px] flex-col items-center justify-center gap-0.5 rounded-lg border-2 border-[#18181B] font-display text-[10px] font-bold transition-all ${
                     isSidebar ? 'lg:h-11' : 'sm:min-w-[34px]'
                   } ${
-                    lockedOut
-                      ? 'cursor-not-allowed bg-zinc-200 text-zinc-400 opacity-50'
-                      : selected
-                        ? isChonkyBrush
-                          ? 'bg-[#EC4899] text-white shadow-[2px_2px_0px_#18181B]'
-                          : 'bg-[#FACC15] text-[#18181B] shadow-[2px_2px_0px_#18181B]'
-                        : 'bg-[#F4EFE6] text-[#18181B] shadow-[1px_1px_0px_#18181B] hover:bg-[#FEF08A] active:translate-y-0.5'
+                    selected
+                      ? 'bg-[#FACC15] text-[#18181B] shadow-[2px_2px_0px_#18181B]'
+                      : 'bg-[#F4EFE6] text-[#18181B] shadow-[1px_1px_0px_#18181B] hover:bg-[#FEF08A] active:translate-y-0.5'
                   }`}
                 >
                   <span
@@ -242,30 +227,19 @@ export default function DrawingToolbar({
 
             <button
               type="button"
-              disabled={isChonkyBrush}
               aria-label="Eraser tool"
               aria-pressed={effectiveTool === 'eraser'}
-              title={
-                isChonkyBrush
-                  ? 'Locked by Chonky Brush sabotage!'
-                  : 'Eraser'
-              }
+              title="Eraser"
               onClick={() => onSelectTool('eraser')}
               className={`flex h-8 items-center justify-center gap-1 rounded-lg border-2 border-[#18181B] px-2 font-display text-xs font-bold transition-all active:translate-y-0.5 ${
                 isSidebar ? 'lg:h-10' : ''
               } ${
-                isChonkyBrush
-                  ? 'cursor-not-allowed bg-[#FECACA] text-[#18181B]/50 opacity-60'
-                  : effectiveTool === 'eraser'
-                    ? 'bg-[#F472B6] text-[#18181B] shadow-[2px_2px_0px_#18181B]'
-                    : 'bg-[#F4EFE6] text-[#18181B] shadow-[1px_1px_0px_#18181B] hover:bg-white'
+                effectiveTool === 'eraser'
+                  ? 'bg-[#F472B6] text-[#18181B] shadow-[2px_2px_0px_#18181B]'
+                  : 'bg-[#F4EFE6] text-[#18181B] shadow-[1px_1px_0px_#18181B] hover:bg-white'
               }`}
             >
-              {isChonkyBrush ? (
-                <Lock className="h-3.5 w-3.5" />
-              ) : (
-                <Eraser className="h-3.5 w-3.5 stroke-[2.25]" />
-              )}
+              <Eraser className="h-3.5 w-3.5 stroke-[2.25]" />
               <span className="hidden sm:inline">Erase</span>
             </button>
 

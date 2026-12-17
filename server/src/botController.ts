@@ -3,7 +3,6 @@ import {
   BrushSizeKey,
   NormalizedPoint,
   Player,
-  STARTING_INK_COINS,
   VoteCategoryChoice,
   WordCategory,
 } from './types';
@@ -55,7 +54,6 @@ export function createBotPlayer(existingNames: Set<string>): Player {
     isBot: true,
     score: 0,
     roundPoints: 0,
-    inkCoins: STARTING_INK_COINS,
     hasGuessed: false,
     isHost: false,
     connected: true,
@@ -65,12 +63,9 @@ export function createBotPlayer(existingNames: Set<string>): Player {
     equipped: { ...DEFAULT_EQUIPPED_LOADOUT },
     wordsGuessedCount: 0,
     drawingsGuessedCount: 0,
-    sabotagesUsedCount: 0,
     wordsGuessedTotal: 0,
     drawingsGuessedTotal: 0,
-    sabotagesUsedTotal: 0,
     matchesPlayedTotal: 0,
-    hand: [],
   };
 }
 
