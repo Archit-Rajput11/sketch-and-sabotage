@@ -33,19 +33,18 @@ export default function LeaderboardPanel({
   currentPlayerId,
   drawerId,
 }: LeaderboardPanelProps) {
-  const sorted = [...players].sort((a, b) => b.score - a.score);
-
   return (
     <aside
       aria-label="Player Leaderboard"
       className="flex flex-col rounded-2xl border-[2.5px] border-[#18181B] bg-[#FFFDF7] p-2 text-[#18181B] shadow-[4px_4px_0px_#18181B] lg:h-full lg:w-[236px] lg:p-2.5"
     >
-      {/* Horizontal sticker strip on mobile, clean vertical stack on desktop (no header text) */}
+      {/* Horizontal sticker strip on mobile, clean vertical stack on desktop (fixed join order) */}
       <div className="flex gap-2 overflow-x-auto pb-0.5 lg:flex-1 lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:pr-0.5">
-        {sorted.map((p, index) => {
+        {players.map((p) => {
           const isMe = p.id === currentPlayerId;
           const isDrawer = p.id === drawerId;
-          const rank = index + 1;
+          const rank =
+            1 + players.filter((other) => other.score > p.score).length;
           const eq = p.equipped;
           const hasMythic = eq?.aura === 'aura-mythic';
           const isEmeraldFrame = eq?.frame === 'frame-emerald';

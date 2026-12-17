@@ -91,8 +91,9 @@ interface Room {
   phaseEndsAt: number | null;
   roundStartedAt: number;
   players: Player[];
-  turnOrder: string[];
-  currentTurnIndex: number;
+  currentRound: number;
+  drawerIndex: number;
+  turnsPlayed: number;
   drawerId: string | null;
   matchCategory: VoteCategoryChoice | null;
   currentCategory: WordCategory | null;
@@ -366,8 +367,9 @@ export class GameManager {
       phaseEndsAt: null,
       roundStartedAt: 0,
       players: [],
-      turnOrder: [],
-      currentTurnIndex: -1,
+      currentRound: 0,
+      drawerIndex: -1,
+      turnsPlayed: 0,
       drawerId: null,
       matchCategory: null,
       currentCategory: null,
@@ -424,6 +426,34 @@ export class GameManager {
         ? buildMaskedWord(room.secretWord, room.revealedIndices)
         : '';
 
+    let remainingAfterCurrent = 0;
+    if (
+      room.currentRound > 0 &&
+      room.phase !== 'LOBBY' &&
+      room.phase !== 'CATEGORY_VOTE' &&
+      room.phase !== 'GAME_OVER'
+    ) {
+      const connectedAfterInRound =
+        room.drawerIndex > 0
+          ? room.players
+              .slice(0, room.drawerIndex)
+              .filter((p) => p.connected).length
+          : 0;
+      const connectedTotal = room.players.filter((p) => p.connected).length;
+      const futureRounds = Math.max(
+        0,
+        room.roomSettings.totalRounds - room.currentRound
+      );
+      remainingAfterCurrent =
+        connectedAfterInRound + futureRounds * connectedTotal;
+    }
+    const turnNumber =
+      room.phase === 'LOBBY' || room.phase === 'CATEGORY_VOTE'
+        ? 0
+        : room.turnsPlayed;
+    const totalTurns =
+      turnNumber > 0 ? room.turnsPlayed + remainingAfterCurrent : 0;
+
     return {
       roomCode: room.roomCode,
       isPrivate: room.isPrivate,
@@ -439,8 +469,8 @@ export class GameManager {
       matchCategory: room.matchCategory,
       currentCategory: room.currentCategory,
       categoryVotes: { ...room.categoryVotes },
-      turnNumber: Math.max(0, room.currentTurnIndex + 1),
-      totalTurns: room.turnOrder.length,
+      turnNumber,
+      totalTurns,
       maskedWord,
       wordLength: room.secretWord ? room.secretWord.replace(/ /g, '').length : 0,
       sabotageTimers: { ...room.sabotageTimers },
@@ -690,11 +720,20 @@ export class GameManager {
       playerId: player.id,
     });
 
-    if (room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER') {
-      room.turnOrder.push(player.id);
-    }
-
     return player;
+  }
+
+  /**
+   * Removes a player at array index `idx` while keeping `room.drawerIndex` aligned
+   * so bottom-to-top rotation never skips or repeats a player when indices shift.
+   */
+  private removePlayerAtIndex(room: Room, idx: number): Player | null {
+    if (idx < 0 || idx >= room.players.length) return null;
+    const [removed] = room.players.splice(idx, 1);
+    if (idx < room.drawerIndex) {
+      room.drawerIndex -= 1;
+    }
+    return removed ?? null;
   }
 
   private syncPlayerAfterJoin(socket: Socket, room: Room, player: Player): void {
@@ -766,10 +805,6 @@ export class GameManager {
       existingNames.add(bot.name);
       room.players.push(bot);
       addedBots.push(bot);
-
-      if (room.phase !== 'LOBBY') {
-        room.turnOrder.push(bot.id);
-      }
     }
 
     this.broadcastState(room);
@@ -788,14 +823,19 @@ export class GameManager {
       humans.length >= 3 || (humans.length >= 2 && room.players.length > 3);
     if (!shouldRemove) return false;
 
-    // Prefer removing a bot that is not the next immediate drawer
-    const nextTurnPlayerId =
-      room.turnOrder[room.currentTurnIndex + 1] ?? null;
+    // Prefer removing a bot that is not the next immediate drawer (drawerIndex - 1)
+    const nextDrawerIdx =
+      room.drawerIndex > 0 ? room.drawerIndex - 1 : room.players.length - 1;
+    const nextTurnPlayerId = room.players[nextDrawerIdx]?.id ?? null;
     const targetBot =
-      bots.find((b) => b.id !== nextTurnPlayerId) ?? bots[bots.length - 1];
+      bots.find((b) => b.id !== room.drawerId && b.id !== nextTurnPlayerId) ??
+      bots.find((b) => b.id !== nextTurnPlayerId) ??
+      bots[bots.length - 1];
 
-    room.players = room.players.filter((p) => p.id !== targetBot.id);
-    room.turnOrder = room.turnOrder.filter((id) => id !== targetBot.id);
+    const targetIdx = room.players.findIndex((p) => p.id === targetBot.id);
+    if (targetIdx !== -1) {
+      this.removePlayerAtIndex(room, targetIdx);
+    }
 
     this.emitSystemMessage(room, `${targetBot.name} ${reasonText}`);
     return true;
@@ -851,10 +891,7 @@ export class GameManager {
       // Make space immediately only if at 8/8 capacity due to bots
       const botIdx = targetRoom.players.findIndex((p) => p.isBot);
       if (botIdx !== -1) {
-        const [evicted] = targetRoom.players.splice(botIdx, 1);
-        targetRoom.turnOrder = targetRoom.turnOrder.filter(
-          (id) => id !== evicted.id
-        );
+        this.removePlayerAtIndex(targetRoom, botIdx);
       }
     }
 
@@ -948,8 +985,7 @@ export class GameManager {
       if (!room.isPrivate && room.players.some((p) => p.isBot)) {
         const botIdx = room.players.findIndex((p) => p.isBot);
         if (botIdx !== -1) {
-          const [evicted] = room.players.splice(botIdx, 1);
-          room.turnOrder = room.turnOrder.filter((id) => id !== evicted.id);
+          this.removePlayerAtIndex(room, botIdx);
         }
       } else {
         socket.emit('room:error', {
@@ -1289,20 +1325,12 @@ export class GameManager {
     room.currentCategory =
       chosenCategory === 'Random Mix' ? null : chosenCategory;
 
-    const activeIds = room.players
-      .filter((p) => p.connected)
-      .map((p) => p.id);
-
-    const rounds = room.roomSettings.totalRounds;
-    const order: string[] = [];
-    for (let r = 0; r < rounds; r++) {
-      order.push(...activeIds);
-    }
-    room.turnOrder = order;
-    room.currentTurnIndex = -1;
+    room.currentRound = 1;
+    room.drawerIndex = room.players.length - 1;
+    room.turnsPlayed = 0;
 
     this.emitSystemMessage(room, `🎯 ${chosenCategory}`);
-    this.advanceToNextTurn(room);
+    this.startTurnAtDrawerIndex(room);
   }
 
   private startMatch(room: Room): void {
@@ -1319,8 +1347,9 @@ export class GameManager {
       p.sabotagesUsedCount = 0;
     }
 
-    room.turnOrder = [];
-    room.currentTurnIndex = -1;
+    room.currentRound = 0;
+    room.drawerIndex = -1;
+    room.turnsPlayed = 0;
     room.drawerId = null;
     room.matchCategory = null;
     room.currentCategory = null;
@@ -1343,18 +1372,34 @@ export class GameManager {
   }
 
   private advanceToNextTurn(room: Room): void {
-    while (room.currentTurnIndex + 1 < room.turnOrder.length) {
-      room.currentTurnIndex++;
-      const candidateId = room.turnOrder[room.currentTurnIndex];
-      const candidate = room.players.find(
-        (p) => p.id === candidateId && p.connected
-      );
-      if (candidate) {
-        this.beginWordSelect(room, candidate);
+    room.drawerIndex -= 1;
+    this.startTurnAtDrawerIndex(room);
+  }
+
+  private startTurnAtDrawerIndex(room: Room): void {
+    while (true) {
+      while (room.drawerIndex >= 0) {
+        const candidate = room.players[room.drawerIndex];
+        if (candidate && candidate.connected) {
+          this.beginWordSelect(room, candidate);
+          return;
+        }
+        room.drawerIndex -= 1;
+      }
+
+      if (room.currentRound >= room.roomSettings.totalRounds) {
+        this.beginGameOver(room);
         return;
       }
+
+      if (!room.players.some((p) => p.connected)) {
+        this.beginGameOver(room);
+        return;
+      }
+
+      room.currentRound += 1;
+      room.drawerIndex = room.players.length - 1;
     }
-    this.beginGameOver(room);
   }
 
   private beginWordSelect(room: Room, drawer: Player): void {
@@ -1366,6 +1411,7 @@ export class GameManager {
 
     room.phase = 'WORD_SELECT';
     room.phaseEndsAt = now + WORD_SELECT_DURATION_MS;
+    room.turnsPlayed += 1;
     room.drawerId = drawer.id;
     room.secretWord = '';
     room.secretWordPoints = 100;
@@ -2450,7 +2496,8 @@ export class GameManager {
     const idx = room.players.findIndex((p) => p.id === playerId);
     if (idx === -1) return;
 
-    const [removed] = room.players.splice(idx, 1);
+    const removed = this.removePlayerAtIndex(room, idx);
+    if (!removed) return;
 
     const remainingHumans = room.players.filter((p) => !p.isBot);
     if (remainingHumans.length === 0) {
@@ -2467,8 +2514,6 @@ export class GameManager {
       if (nextHost) nextHost.isHost = true;
     }
 
-    room.turnOrder = room.turnOrder.filter((id) => id !== playerId);
-
     this.emitSystemMessage(room, `- ${removed.name}`);
 
     const connectedCount = room.players.filter((p) => p.connected).length;
@@ -2480,6 +2525,9 @@ export class GameManager {
       this.botController.stopRoundActions(room.roomCode);
       room.phase = 'LOBBY';
       room.phaseEndsAt = null;
+      room.currentRound = 0;
+      room.drawerIndex = -1;
+      room.turnsPlayed = 0;
       room.drawerId = null;
       room.secretWord = '';
       room.roundEndSummary = null;
